@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Korean Particles After Placeholders ({name}을/를): A Developer Guide</title>
+<meta name="description" content="Why {item}를 breaks in Korean UI strings, how 을/를, 이/가, 은/는, 와/과 and (으)로 depend on the final consonant, and three safe ways to fix it: notation, a josa function, or rewriting. Includes copy-paste JavaScript.">
+<link rel="canonical" href="https://yeogreenji.github.io/hangul-lint/korean-particles-placeholders.html">
+<meta property="og:title" content="Korean particles after placeholders: a developer guide">
+<meta property="og:description" content="Fix {item}를 / {name}이 bugs in Korean localization. Rules, a tested josa() function, and a free checker.">
+<meta property="og:type" content="article">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Korean particles after placeholders: a developer guide","inLanguage":"en","about":["Korean localization","i18n","Korean particles"],"url":"https://yeogreenji.github.io/hangul-lint/korean-particles-placeholders.html"}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--fg:#1b2130;--muted:#5d6678;--line:#dde1e8;--accent:#2f4bd6;--code:#eef0f5;
+--sans:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#12151c;--panel:#1a1f29;--fg:#e7eaf0;--muted:#9aa3b5;--line:#2c3341;--accent:#7d93ff;--code:#222836;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151c;--panel:#1a1f29;--fg:#e7eaf0;--muted:#9aa3b5;--line:#2c3341;--accent:#7d93ff;--code:#222836;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16px;line-height:1.65}
+main{max-width:760px;margin:0 auto;padding:28px 16px 64px}
+h1{font-size:1.75rem;line-height:1.25;margin:.2em 0 .4em}
+h2{font-size:1.2rem;margin:2em 0 .5em}
+a{color:var(--accent)}
+.lede{color:var(--muted)}
+table{border-collapse:collapse;width:100%;background:var(--panel);font-size:.95rem}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.scroll{overflow-x:auto}
+code,pre{font-family:var(--mono);font-size:.88rem}
+code{background:var(--code);padding:1px 5px;border-radius:4px}
+pre{background:var(--code);padding:14px;border-radius:8px;overflow-x:auto;line-height:1.5}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:1.5em 0}
+nav{font-size:.92rem;margin-bottom:12px}
+footer{margin-top:3em;color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="./">← Hangul Lint (free checker)</a></nav>
+<h1>Korean particles after placeholders: why <code>{item}를</code> breaks, and how to fix it</h1>
+<p class="lede">A short guide for developers and localization teams shipping Korean UI strings.</p>
+
+<h2>The bug</h2>
+<p>Korean attaches particles (조사) directly to nouns, and several of them have two forms. Which form is correct depends on whether the noun's last syllable ends in a consonant (받침). A translator who sees <code>Delete {item}?</code> has to pick one form, for example <code>{item}를 삭제할까요?</code>. That line is right for 방패 (shield) and wrong for 검 (sword), which needs 검<b>을</b>. With a mixed item list, roughly half your strings read as broken grammar.</p>
+
+<h2>The pairs that change</h2>
+<div class="scroll"><table>
+<tr><th>Role</th><th>After a final consonant</th><th>After a vowel</th><th>Example</th></tr>
+<tr><td>Object</td><td>을</td><td>를</td><td>검을 / 방패를</td></tr>
+<tr><td>Subject</td><td>이</td><td>가</td><td>물약이 / 무기가</td></tr>
+<tr><td>Topic</td><td>은</td><td>는</td><td>빵은 / 사과는</td></tr>
+<tr><td>And / with</td><td>과</td><td>와</td><td>칼과 / 친구와</td></tr>
+<tr><td>By / toward</td><td>으로</td><td>로 (also after ㄹ)</td><td>검으로 / 나무로 / 활로</td></tr>
+</table></div>
+<p>Note the exception in the last row: nouns ending in ㄹ take 로, not 으로 (활로, 칼로).</p>
+
+<h2>Three ways to fix it</h2>
+<p><b>1. Notation.</b> Write both forms: <code>{item}을(를) 삭제할까요?</code>. Korean players recognize this convention from many apps. It is safe and needs no code, but looks mechanical in story text.</p>
+<p><b>2. Pick the particle at runtime.</b> Precomposed Hangul syllables (U+AC00 to U+D7A3) encode the final consonant, so a small function can choose the form:</p>
+<pre>function josa(word, pair) {
+  // pair: '을/를', '이/가', '은/는', '과/와', '으로/로'
+  const [withBatchim, withoutBatchim] = pair.split('/');
+  const code = word.trim().slice(-1).charCodeAt(0);
+  if (code &lt; 0xAC00 || code &gt; 0xD7A3) {
+    return word + withBatchim + '(' + withoutBatchim + ')'; // digits, Latin: fall back to notation
+  }
+  const jong = (code - 0xAC00) % 28;        // 0 = no final consonant, 8 = ㄹ
+  if (withBatchim === '으로') return word + (jong === 0 || jong === 8 ? '로' : '으로');
+  return word + (jong === 0 ? withoutBatchim : withBatchim);
+}
+
+josa('검', '을/를');    // 검을
+josa('방패', '을/를');  // 방패를
+josa('활', '으로/로');  // 활로
+josa('HP', '을/를');    // HP을(를)</pre>
+<p>Names that end in digits or Latin letters (HP, 3, Lv.10) depend on how they are read aloud, so the function falls back to notation instead of guessing.</p>
+<p><b>3. Rewrite so no particle touches the variable.</b> <code>삭제할 아이템: {item}</code> or <code>{item} 삭제</code>. Often the cleanest choice for buttons and labels.</p>
+
+<div class="box">
+<p style="margin:0 0 .5em"><b>Check your files automatically.</b> <a href="./">Hangul Lint</a> scans JSON or CSV locale files in the browser (nothing is uploaded) and flags fixed particles after placeholders, particles that don't match the final consonant, missing variables, mixed speech levels and common misspellings. Also available as a CLI and GitHub Action.</p>
+<p style="margin:0">Need the strings themselves? The <a href="https://jihyunan.gumroad.com/l/korean-game-ui-strings-free">free 30-string Korean game UI sample</a> uses particle-safe placeholders in both polite 해요체 and formal 합니다체. The <a href="https://jihyunan.gumroad.com/l/korean-game-ui-strings">full pack</a> has 183 strings.</p>
+</div>
+
+<h2>Other things that trip up Korean UI</h2>
+<ul>
+<li><b>Mixed speech levels.</b> Don't mix 합니다체 (저장합니다) and 해요체 (저장해요) in one product. Pick one per register.</li>
+<li><b>Common misspellings.</b> 되요 → 돼요, 몇일 → 며칠, 할께 → 할게.</li>
+<li><b>Width.</b> Korean is usually shorter than English in characters but each glyph is wider; check buttons at real font sizes.</li>
+</ul>
+
+<footer>Written with AI assistance and checked against the rules above with the included test function. For story text or legal and payment strings, have a native reviewer do the final pass. Source: <a href="https://github.com/yeogreenji/hangul-lint">github.com/yeogreenji/hangul-lint</a> (MIT).</footer>
+</main>
+</body>
+</html>
