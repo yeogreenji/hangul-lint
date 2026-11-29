@@ -1,0 +1,15 @@
+name: Hangul Lint
+description: Check Korean localization strings (particles, placeholders, speech level, spelling) in CI.
+inputs:
+  source: {description: Source locale file (JSON) or CSV with key,source,target, required: true}
+  target: {description: Korean JSON file (omit for CSV), required: false, default: ''}
+  level: {description: polite|formal|plain|auto, required: false, default: auto}
+  strict: {description: Fail on warnings too, required: false, default: 'false'}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        flags="--level ${{ inputs.level }}"
+        [ "${{ inputs.strict }}" = "true" ] && flags="$flags --strict"
+        node "${{ github.action_path }}/cli.js" "${{ inputs.source }}" ${{ inputs.target }} $flags

@@ -1,0 +1,40 @@
+# Hangul Lint — Korean localization QA checker
+
+Find the Korean translation bugs that generic QA tools miss, before your players do.
+
+**Try it in your browser:** https://yeogreenji.github.io/hangul-lint/ (runs locally, your strings never leave the page)
+
+## What it catches
+| Rule | Example | Fix |
+|---|---|---|
+| Fixed particle after a variable | `{item}를 삭제할까요?` | `{item}을(를)` or rewrite |
+| Particle that doesn't match the final consonant | `책를`, `3가 남았어요` | `책을`, `3이 남았어요` |
+| Missing or extra placeholders | `Hello {name}` → `안녕하세요` | keep `{name}` |
+| Mixed speech levels | `저장합니다. 다시 해요.` | pick 해요체 or 합니다체 |
+| Common misspellings | `되요`, `몇일`, `할께` | `돼요`, `며칠`, `할게` |
+| UI overflow | Korean wider than source | shorten |
+| Glossary and consistency | `Inventory` → `가방` / `인벤토리` | one term |
+
+Supports `{name}`, `{{name}}`, `%s`, `%1$d`, `${v}`, `<b>` tags, nested JSON, CSV/TSV.
+
+## CLI
+```bash
+node cli.js en.json ko.json            # compare two locale files
+node cli.js strings.csv --level polite  # CSV with key,source,target
+node cli.js en.json ko.json --strict    # fail CI on warnings
+```
+
+## GitHub Action
+```yaml
+- uses: yeogreenji/hangul-lint@main
+  with:
+    source: locales/en.json
+    target: locales/ko.json
+    level: polite
+```
+
+## Need Korean strings, not just checks?
+**[Korean Game UI Strings Pack](https://jihyunan.gumroad.com/l/korean-game-ui-strings)**: 183 ready-to-ship game UI strings (menus, settings, inventory, combat, quests, shop, errors) in polite 해요체 and formal 합니다체, josa-safe placeholders, JSON + CSV. [Free 30-string sample](https://jihyunan.gumroad.com/l/korean-game-ui-strings-free).
+
+## License
+MIT for this checker. Rule-based, tuned to avoid false alarms; a native reviewer is still the final check.

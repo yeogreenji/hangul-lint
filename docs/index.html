@@ -1,0 +1,373 @@
+<title>Hangul Lint</title>
+<meta name="description" content="Free Korean localization QA checker: finds wrong particles (을/를, 이/가) after placeholders, missing variables, mixed speech levels and spelling errors in JSON or CSV strings.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Layout: one working column — input panel on top, findings ledger below, like a proofreader's marked galley */
+:root{
+  --bg:#f5f6f8; --panel:#ffffff; --fg:#1b2130; --muted:#5d6678; --line:#dde1e8;
+  --accent:#2f4bd6; --accent-ink:#ffffff; --mark:#fff2b8;
+  --err:#c62f3b; --warn:#b06a00; --info:#3b6ea8;
+  --err-bg:#fde8ea; --warn-bg:#fff1dc; --info-bg:#e6f0fb;
+  --sans:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12151c; --panel:#1a1f29; --fg:#e7eaf0; --muted:#9aa3b5; --line:#2c3341;
+  --accent:#7d93ff; --accent-ink:#0d1020; --mark:#4a4115;
+  --err:#ff7a84; --warn:#f2b35a; --info:#86b4ec;
+  --err-bg:#3a1c21; --warn-bg:#3a2b14; --info-bg:#182b40; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12151c; --panel:#1a1f29; --fg:#e7eaf0; --muted:#9aa3b5; --line:#2c3341;
+  --accent:#7d93ff; --accent-ink:#0d1020; --mark:#4a4115;
+  --err:#ff7a84; --warn:#f2b35a; --info:#86b4ec;
+  --err-bg:#3a1c21; --warn-bg:#3a2b14; --info-bg:#182b40; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+header{display:grid;gap:6px}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+h1{font-size:28px;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1 .k{font-family:var(--mono);font-weight:600;color:var(--accent)}
+.tag{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.lede{margin:0;color:var(--muted);max-width:68ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:14px;min-width:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{font:inherit;font-size:14px;border:1px solid var(--line);background:transparent;color:var(--fg);padding:6px 12px;border-radius:999px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:720px){.grid2{grid-template-columns:1fr}}
+label{font-size:13px;color:var(--muted);display:grid;gap:4px;min-width:0}
+textarea,input,select{font:inherit;font-size:13px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}
+textarea{font-family:var(--mono);min-height:150px;resize:vertical}
+textarea:focus,input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{font:inherit;font-weight:500;border:0;border-radius:6px;padding:9px 16px;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.hint{font-size:12px;color:var(--muted)}
+.summary{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;font-family:inherit;font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--fg)}
+.chip.error{color:var(--err)}.chip.warning{color:var(--warn)}.chip.info{color:var(--info)}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--bg);position:sticky;top:0}
+td.key,td.code{font-family:var(--mono);font-size:12px;white-space:nowrap}
+td.txt{max-width:280px;word-break:break-word}
+.sev{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:4px}
+.sev.error{background:var(--err-bg);color:var(--err)}.sev.warning{background:var(--warn-bg);color:var(--warn)}.sev.info{background:var(--info-bg);color:var(--info)}
+.fix{font-family:var(--mono);font-size:12px;background:var(--mark);padding:1px 4px;border-radius:3px}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 18px;margin:0;padding:0;list-style:none;font-size:13px}
+.rules b{font-family:var(--mono);font-size:12px;color:var(--accent)}
+footer{font-size:12px;color:var(--muted)}
+.sr{position:absolute;left:-9999px}
+#copyArea{width:100%;min-height:80px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand"><h1><span class="k">한글</span> Hangul Lint</h1><span class="tag">Korean localization QA</span></div>
+    <p class="lede">Catch the Korean errors generic QA tools miss: wrong particles after variables (을/를, 이/가), broken placeholders, mixed speech levels, common misspellings and UI overflow. Everything runs in your browser. Your strings never leave this page.</p>
+  </header>
+
+  <section class="panel" aria-label="Input">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-csv" aria-selected="true" data-mode="csv">CSV / TSV</button>
+      <button role="tab" id="tab-json" aria-selected="false" data-mode="json">Two JSON files</button>
+    </div>
+    <div id="mode-csv" class="grid2" style="grid-template-columns:1fr">
+      <label for="csvIn">Columns: key, source, target (header names like en / ko also work). Paste or load a file.
+        <textarea id="csvIn" spellcheck="false"></textarea></label>
+      <div class="row"><input type="file" id="csvFile" accept=".csv,.tsv,.txt" style="width:auto"><span class="hint">Example data is loaded. Replace it with your own.</span></div>
+    </div>
+    <div id="mode-json" class="grid2" hidden>
+      <label for="jsonSrc">Source JSON (e.g. en.json)<textarea id="jsonSrc" spellcheck="false"></textarea><input type="file" id="jsonSrcFile" accept=".json"></label>
+      <label for="jsonTgt">Korean JSON (e.g. ko.json)<textarea id="jsonTgt" spellcheck="false"></textarea><input type="file" id="jsonTgtFile" accept=".json"></label>
+    </div>
+    <div class="opts">
+      <label for="level">Expected speech level
+        <select id="level"><option value="auto">Detect from file</option><option value="polite">해요체 (polite)</option><option value="formal">합니다체 (formal)</option><option value="plain">반말·해라체 (plain)</option></select></label>
+      <label for="ratio">Flag when Korean is wider than source by
+        <select id="ratio"><option value="1.3">1.3×</option><option value="1.6">1.6×</option><option value="2" selected>2×</option><option value="99">Off</option></select></label>
+      <label for="gloss">Glossary, one per line: <code>Inventory = 인벤토리</code>
+        <textarea id="gloss" style="min-height:60px" spellcheck="false">Inventory = 인벤토리
+Quest = 퀘스트</textarea></label>
+    </div>
+    <div class="row"><button class="btn" id="run">Check strings</button><span class="hint" id="status" role="status"></span></div>
+  </section>
+
+  <section class="panel" aria-label="Findings">
+    <div class="summary" id="summary"></div>
+    <div class="tablebox"><table>
+      <thead><tr><th>Severity</th><th>Key</th><th>Rule</th><th>Finding</th><th>Suggestion</th><th>Korean</th></tr></thead>
+      <tbody id="out"><tr><td colspan="6" class="empty">Press “Check strings”.</td></tr></tbody>
+    </table></div>
+    <div class="row"><button class="btn ghost" id="copy">Copy report as CSV</button><span class="hint" id="copyStatus" role="status"></span></div>
+    <textarea id="copyArea" hidden readonly aria-label="Report CSV"></textarea>
+  </section>
+
+  <section class="panel" aria-label="Rules">
+    <strong>What it checks</strong>
+    <ul class="rules">
+      <li><b>PH_MISSING / PH_EXTRA</b> — {name}, {{x}}, %s, %1$d, ${v}, &lt;b&gt; tags</li>
+      <li><b>JOSA_VARIABLE</b> — fixed particle after a variable, e.g. {item}를</li>
+      <li><b>JOSA</b> — particle that doesn’t match the final consonant, incl. numbers (3가 → 3이)</li>
+      <li><b>LEVEL_MIXED / LEVEL_DIFF</b> — 합니다·해요·반말 mixed in a string or across the file</li>
+      <li><b>SPELLING</b> — 30 frequent errors: 되요→돼요, 몇일→며칠, 할께→할게…</li>
+      <li><b>LENGTH</b> — Korean wider than the source (Hangul counted double-width)</li>
+      <li><b>GLOSSARY / INCONSISTENT</b> — required terms and same source, different translation</li>
+      <li><b>UNTRANSLATED / EMPTY / NEWLINES / WHITESPACE</b> — the usual hygiene</li>
+    </ul>
+  </section>
+  <footer>Need Korean game UI strings? <a href="https://jihyunan.gumroad.com/l/korean-game-ui-strings">Korean Game UI Strings Pack</a> (183 strings, 해요체 + 합니다체) · <a href="https://jihyunan.gumroad.com/l/korean-game-ui-strings-free">free sample</a>. Rule-based checker. Particle rules are tuned to avoid false alarms, so some errors can slip through. A native reviewer is still the final check.</footer>
+</div>
+
+<script>// K-LQA Lint engine — Korean localization QA rules. Pure functions, no I/O.
+(function (root) {
+  const HANGUL_START = 0xac00, HANGUL_END = 0xd7a3;
+  const isHangul = ch => { const c = ch && ch.charCodeAt(0); return c >= HANGUL_START && c <= HANGUL_END; };
+  // final consonant index (0 = none), 8 = ㄹ
+  const jong = ch => (ch.charCodeAt(0) - HANGUL_START) % 28;
+  // digit readings: does Korean reading of last digit end with batchim? (일,삼,육,칠,팔,십 yes; 이,사,오,구 no; 0 영 yes)
+  const DIGIT_BATCHIM = { '0': true, '1': true, '2': false, '3': true, '4': false, '5': false, '6': true, '7': true, '8': true, '9': false };
+  const DIGIT_RIEUL = { '1': true, '7': true, '8': true };
+
+  const PH_RE = /\{\{\s*[\w.]+\s*\}\}|\{[\w.]*(?::[^}]*)?\}|%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?[sdifuxXc@]|\$\{[\w.]+\}|<\/?[a-zA-Z][\w-]*[^>]*>|\[[a-zA-Z_][\w]*\]/g;
+
+  function placeholders(s) { return (String(s).match(PH_RE) || []).map(p => p.replace(/\s+/g, '')); }
+
+  function multisetDiff(a, b) {
+    const m = new Map(); a.forEach(x => m.set(x, (m.get(x) || 0) + 1)); b.forEach(x => m.set(x, (m.get(x) || 0) - 1));
+    const missing = [], extra = [];
+    m.forEach((v, k) => { for (let i = 0; i < v; i++) missing.push(k); for (let i = 0; i < -v; i++) extra.push(k); });
+    return { missing, extra };
+  }
+
+  // Particle pairs: [withBatchim, withoutBatchim]
+  const PAIRS = [['을', '를'], ['이', '가'], ['은', '는'], ['과', '와'], ['이랑', '랑'], ['아', '야'], ['으로', '로']];
+  const PARTICLE_AFTER_PH = /(\{\{\s*[\w.]+\s*\}\}|\{[\w.]*(?::[^}]*)?\}|%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?[sdifuxXc@]|\$\{[\w.]+\})(으로|을|를|이|가|은|는|과|와|로)(?![가-힣(])/g;
+
+  // words ending in 을 after vowel syllable that are legit nouns
+  const EUL_WHITELIST = new Set(['가을', '마을', '고을', '노을', '나을', '지을', '이을', '부을', '그을', '저을', '휘저을', '덧붙을']);
+
+  function checkParticlesLiteral(t) {
+    const out = [];
+    // tokens of Hangul/digits
+    const re = /([가-힣0-9]+)/g; let m;
+    while ((m = re.exec(t))) {
+      const w = m[1];
+      if (w.length < 2) continue;
+      const last = w.slice(-1), prev = w.slice(-2, -1);
+      const prevHasB = isHangul(prev) ? jong(prev) !== 0 : (/\d/.test(prev) ? DIGIT_BATCHIM[prev] : null);
+      if (prevHasB === null) continue;
+      const isDigitPrev = /\d/.test(prev);
+      // 를 after batchim: almost always wrong
+      if (last === '를' && prevHasB) out.push({ word: w, fix: w.slice(0, -1) + '을', rule: '을/를' });
+      // 와 after batchim
+      else if (last === '와' && prevHasB && w.length <= 6 && !/(에게와|하와)$/.test(w)) out.push({ word: w, fix: w.slice(0, -1) + '과', rule: '과/와' });
+      // 을 after vowel (exclude whitelist and verb forms)
+      else if (last === '을' && !prevHasB && !EUL_WHITELIST.has(w) && !EUL_WHITELIST.has(w.slice(-2))) out.push({ word: w, fix: w.slice(0, -1) + '를', rule: '을/를' });
+      // digits + 이/가 , 은/는
+      else if (isDigitPrev && (last === '가' || last === '는') && prevHasB) out.push({ word: w, fix: w.slice(0, -1) + (last === '가' ? '이' : '은'), rule: last === '가' ? '이/가' : '은/는' });
+      else if (isDigitPrev && (last === '이' || last === '은') && !prevHasB) out.push({ word: w, fix: w.slice(0, -1) + (last === '이' ? '가' : '는'), rule: last === '이' ? '이/가' : '은/는' });
+      // 으로 after vowel or ㄹ
+      if (w.length >= 3 && w.endsWith('으로')) {
+        const p = w.slice(-3, -2);
+        if (isHangul(p) && (jong(p) === 0 || jong(p) === 8)) out.push({ word: w, fix: w.slice(0, -2) + '로', rule: '으로/로' });
+        else if (/\d/.test(p) && (!DIGIT_BATCHIM[p] || DIGIT_RIEUL[p])) out.push({ word: w, fix: w.slice(0, -2) + '로', rule: '으로/로' });
+      }
+    }
+    return out;
+  }
+
+  const SPELLING = [
+    [/되요/g, '돼요'], [/됬/g, '됐'], [/안되요/g, '안 돼요'], [/몇일/g, '며칠'], [/웬지/g, '왠지'], [/금새/g, '금세'],
+    [/할께/g, '할게'], [/할껄/g, '할걸'], [/줄께/g, '줄게'], [/오랫만/g, '오랜만'], [/희안/g, '희한'], [/어의없/g, '어이없'],
+    [/역활/g, '역할'], [/일일히/g, '일일이'], [/깨끗히/g, '깨끗이'], [/설레임/g, '설렘'], [/왠만/g, '웬만'], [/로써 사용/g, '로서 사용'],
+    [/어떻해/g, '어떡해'], [/바램/g, '바람'], [/명예회손/g, '명예훼손'], [/낳아지/g, '나아지'], [/않되/g, '안 되'], [/돼다/g, '되다'],
+    [/되서/g, '돼서'], [/들어나/g, '드러나'], [/짜집기/g, '짜깁기'], [/구지/g, '굳이'], [/궁굼/g, '궁금'], [/설겆이/g, '설거지']
+  ];
+
+  // speech level detection on sentence endings
+  function speechLevel(t) {
+    const s = t.replace(PH_RE, 'X').trim();
+    if (!/[가-힣]/.test(s)) return null;
+    const ends = s.split(/[.!?。\n]+/).map(x => x.trim()).filter(Boolean);
+    const levels = new Set();
+    for (const e of ends) {
+      if (/(습니다|읍니다|ㅂ니다|십시오|입니다|합니다|됩니다|습니까|니까)$/.test(e) || /[가-힣]니다$/.test(e)) levels.add('formal');
+      else if (/([가-힣]요|죠)$/.test(e)) levels.add('polite');
+      else if (/(한다|했다|된다|있다|없다|이다|하라|해라|하자|니\?|냐|어|아|지|야|해|함|됨|음|임)$/.test(e) && /[가-힣]$/.test(e)) levels.add('plain');
+    }
+    if (!levels.size) return null;
+    return levels.size === 1 ? [...levels][0] : 'mixed';
+  }
+
+  function displayWidth(s) { let w = 0; for (const ch of String(s)) w += /[ᄀ-ᇿ　-鿿가-힣＀-￯]/.test(ch) ? 2 : 1; return w; }
+
+  function lint(rows, opts) {
+    opts = Object.assign({ maxRatio: 2, glossary: [], expectLevel: 'auto' }, opts || {});
+    const issues = [];
+    const add = (row, sev, code, msg, fix) => issues.push({ key: row.key, severity: sev, code, message: msg, fix: fix || '', source: row.source, target: row.target });
+    // determine majority level
+    const lvCount = { formal: 0, polite: 0, plain: 0 };
+    rows.forEach(r => { const l = speechLevel(r.target || ''); if (l && lvCount[l] !== undefined) lvCount[l]++; });
+    let major = opts.expectLevel;
+    if (major === 'auto') { major = Object.keys(lvCount).sort((a, b) => lvCount[b] - lvCount[a])[0]; if (!lvCount[major]) major = null; }
+    const termMap = new Map();
+
+    for (const r of rows) {
+      const s = String(r.source ?? ''), t = String(r.target ?? '');
+      if (!t.trim()) { if (s.trim()) add(r, 'error', 'EMPTY', 'Translation is empty.'); continue; }
+      // untranslated
+      if (/[A-Za-z]{3,}/.test(s.replace(PH_RE, '')) && !/[가-힣]/.test(t) && t.replace(PH_RE, '').trim() === s.replace(PH_RE, '').trim()) add(r, 'warning', 'UNTRANSLATED', 'Target is identical to source and contains no Korean.');
+      // placeholders
+      const d = multisetDiff(placeholders(s), placeholders(t));
+      if (d.missing.length) add(r, 'error', 'PH_MISSING', 'Placeholder missing in target: ' + d.missing.join(', '));
+      if (d.extra.length) add(r, 'error', 'PH_EXTRA', 'Placeholder not in source: ' + d.extra.join(', '));
+      // hardcoded particle after variable
+      let m; PARTICLE_AFTER_PH.lastIndex = 0;
+      while ((m = PARTICLE_AFTER_PH.exec(t))) {
+        const p = m[2]; const pair = PAIRS.find(x => x.includes(p));
+        const fix = pair ? m[1] + pair[0] + '(' + pair[1] + ')' : '';
+        add(r, 'warning', 'JOSA_VARIABLE', `Fixed particle "${p}" after variable ${m[1]}. It breaks when the value ends differently.`, fix ? 'Use ' + fix + ' or a josa-aware formatter' : '');
+      }
+      // literal particle errors
+      for (const e of checkParticlesLiteral(t.replace(PH_RE, ' '))) add(r, 'warning', 'JOSA', `Particle "${e.rule}" looks wrong in "${e.word}".`, e.fix);
+      // spelling
+      for (const [re, fix] of SPELLING) { re.lastIndex = 0; const mm = t.match(re); if (mm) add(r, 'warning', 'SPELLING', `Common misspelling "${mm[0]}".`, fix); }
+      // speech level
+      const lv = speechLevel(t);
+      if (lv === 'mixed') add(r, 'warning', 'LEVEL_MIXED', 'Speech levels are mixed inside one string.');
+      else if (lv && major && lv !== major) add(r, 'info', 'LEVEL_DIFF', `Speech level "${lv}" differs from the file's main level "${major}".`);
+      // length
+      const sw = displayWidth(s), tw = displayWidth(t);
+      if (sw >= 4 && tw > sw * opts.maxRatio) add(r, 'info', 'LENGTH', `Target is ${(tw / sw).toFixed(1)}x the source width. It may overflow the UI.`);
+      // whitespace and punctuation
+      if (/^\s/.test(s) !== /^\s/.test(t) || /\s$/.test(s) !== /\s$/.test(t)) add(r, 'warning', 'WHITESPACE_EDGE', 'Leading or trailing space differs from source.');
+      if (/ {2,}/.test(t) && !/ {2,}/.test(s)) add(r, 'info', 'DOUBLE_SPACE', 'Double space in target.');
+      const endS = s.trim().slice(-1), endT = t.trim().slice(-1);
+      const P = '?!:…';
+      if (P.includes(endS) && endS !== endT && !(endS === '…' && endT === '.')) add(r, 'info', 'PUNCT_END', `Source ends with "${endS}" but target ends with "${endT}".`);
+      if ((s.match(/\n/g) || []).length !== (t.match(/\n/g) || []).length) add(r, 'warning', 'NEWLINES', 'Line break count differs from source.');
+      // glossary
+      for (const g of opts.glossary) {
+        if (!g.source || !g.target) continue;
+        const inS = new RegExp('\\b' + g.source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(s);
+        if (inS && !t.includes(g.target)) add(r, 'warning', 'GLOSSARY', `"${g.source}" should be translated as "${g.target}".`);
+      }
+      // consistency: same source, different target
+      const k = s.trim();
+      if (k) { if (!termMap.has(k)) termMap.set(k, new Set()); termMap.get(k).add(t.trim()); }
+    }
+    for (const r of rows) { const set = termMap.get(String(r.source ?? '').trim()); if (set && set.size > 1) add(r, 'info', 'INCONSISTENT', `Same source has ${set.size} different translations.`); }
+    return { issues, summary: { rows: rows.length, error: issues.filter(i => i.severity === 'error').length, warning: issues.filter(i => i.severity === 'warning').length, info: issues.filter(i => i.severity === 'info').length, mainLevel: major } };
+  }
+
+  // ---- parsers ----
+  function flatten(obj, prefix, out) {
+    out = out || {};
+    for (const [k, v] of Object.entries(obj || {})) {
+      const key = prefix ? prefix + '.' + k : k;
+      if (v && typeof v === 'object' && !Array.isArray(v)) flatten(v, key, out); else out[key] = Array.isArray(v) ? v.join('\n') : String(v);
+    }
+    return out;
+  }
+  function fromJsonPair(srcText, tgtText) {
+    const s = flatten(JSON.parse(srcText)), t = flatten(JSON.parse(tgtText));
+    const keys = [...new Set([...Object.keys(s), ...Object.keys(t)])];
+    return keys.map(k => ({ key: k, source: s[k] ?? '', target: t[k] ?? '' }));
+  }
+  function parseCSV(text) {
+    const rows = []; let row = [], f = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true; else if (c === ',' || c === '\t') { row.push(f); f = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+      else f += c;
+    }
+    if (f || row.length) { row.push(f); rows.push(row); }
+    return rows.filter(r => r.some(x => x !== ''));
+  }
+  function fromCSV(text) {
+    const rows = parseCSV(text.replace(/^﻿/, ''));
+    if (!rows.length) return [];
+    const h = rows[0].map(x => x.trim().toLowerCase());
+    let ki = h.findIndex(x => ['key', 'id', 'string_id', 'name'].includes(x));
+    let si = h.findIndex(x => ['source', 'en', 'en-us', 'english', 'src'].includes(x));
+    let ti = h.findIndex(x => ['target', 'ko', 'ko-kr', 'korean', 'tgt', 'translation'].includes(x));
+    let body = rows.slice(1);
+    if (si < 0 || ti < 0) { ki = rows[0].length >= 3 ? 0 : -1; si = ki === 0 ? 1 : 0; ti = si + 1; body = rows; }
+    return body.map((r, i) => ({ key: ki >= 0 ? r[ki] : String(i + 1), source: r[si] ?? '', target: r[ti] ?? '' }));
+  }
+  function toCSV(issues) {
+    const esc = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    return ['key,severity,code,message,suggestion,source,target'].concat(issues.map(i => [i.key, i.severity, i.code, i.message, i.fix, i.source, i.target].map(esc).join(','))).join('\n');
+  }
+
+  const api = { lint, placeholders, speechLevel, fromJsonPair, fromCSV, toCSV, checkParticlesLiteral, displayWidth };
+  if (typeof module !== 'undefined') module.exports = api; else root.KLQA = api;
+})(this);
+</script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const SAMPLE_CSV=`key,en,ko
+menu.inventory,Open Inventory,가방 열기
+item.delete,Delete {item}?,{item}를 삭제할까요?
+item.get,You got {item}!,{item}을(를) 획득했어요!
+quest.left,%d quests left,%d개의 퀘스트가 남았어요
+welcome,"Welcome back, {name}!",다시 오신 걸 환영합니다. 오늘도 힘내요!
+err.network,Network error. Try again later.,네트워크 오류. 나중에 다시 시도해 주세요
+shop.buy,Buy now,지금 구매하기 위해서 여기를 눌러 주세요
+level.up,Level {lv} reached,레벨 {lv}에 도달했어요
+save.ok,Saved,저장 되요
+party.full,Party is full (3/3),파티가 가득 찼어요 (3/3)
+cancel,Cancel,취소
+cancel2,Cancel,닫기
+settings,Settings,Settings
+friend.add,"Add {user} as a friend?",{user}님을 친구로 추가할까요?
+reward.day,Come back in 3 days,3일 후에 다시 와 주세요`;
+const SAMPLE_SRC=JSON.stringify({menu:{inventory:"Open Inventory",settings:"Settings"},item:{delete:"Delete {item}?"}},null,2);
+const SAMPLE_TGT=JSON.stringify({menu:{inventory:"가방 열기",settings:"설정"},item:{delete:"{item}를 삭제할까요?"}},null,2);
+$('csvIn').value=SAMPLE_CSV;$('jsonSrc').value=SAMPLE_SRC;$('jsonTgt').value=SAMPLE_TGT;
+let mode='csv',last=null,filter='all';
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  mode=b.dataset.mode;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  $('mode-csv').hidden=mode!=='csv';$('mode-json').hidden=mode!=='json';}));
+const readInto=(inp,ta)=>$(inp).addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$(ta).value=r.result};r.readAsText(f);});
+readInto('csvFile','csvIn');readInto('jsonSrcFile','jsonSrc');readInto('jsonTgtFile','jsonTgt');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function run(){
+  let rows;
+  try{rows=mode==='csv'?KLQA.fromCSV($('csvIn').value):KLQA.fromJsonPair($('jsonSrc').value,$('jsonTgt').value);}
+  catch(e){$('status').textContent='Could not read the input: '+e.message+'. Check that the JSON is valid.';return;}
+  const glossary=$('gloss').value.split('\n').map(l=>l.split('=')).filter(p=>p.length===2).map(p=>({source:p[0].trim(),target:p[1].trim()}));
+  last=KLQA.lint(rows,{maxRatio:+$('ratio').value,expectLevel:$('level').value,glossary});
+  const lv={formal:'합니다체',polite:'해요체',plain:'반말'}[last.summary.mainLevel]||'not detected';
+  $('status').textContent=`Checked ${rows.length} strings. Main speech level: ${lv}.`;
+  filter='all';render();
+}
+function render(){
+  const s=last.summary,order={error:0,warning:1,info:2};
+  $('summary').innerHTML=['all','error','warning','info'].map(k=>`<button class="chip ${k}" aria-pressed="${filter===k}" data-f="${k}">${k==='all'?'All':k[0].toUpperCase()+k.slice(1)+'s'} ${k==='all'?last.issues.length:s[k]}</button>`).join('');
+  $('summary').querySelectorAll('button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;render();});
+  const list=last.issues.filter(i=>filter==='all'||i.severity===filter).sort((a,b)=>order[a.severity]-order[b.severity]);
+  $('out').innerHTML=list.length?list.map(i=>`<tr><td><span class="sev ${i.severity}">${i.severity}</span></td><td class="key">${esc(i.key)}</td><td class="code">${i.code}</td><td class="txt">${esc(i.message)}</td><td class="txt">${i.fix?`<span class="fix">${esc(i.fix)}</span>`:''}</td><td class="txt">${esc(i.target)}</td></tr>`).join(''):`<tr><td colspan="6" class="empty">No findings here.</td></tr>`;
+}
+$('run').onclick=run;
+$('copy').onclick=()=>{
+  if(!last){$('copyStatus').textContent='Run a check first.';return;}
+  const csv=KLQA.toCSV(last.issues);
+  const fallback=()=>{const a=$('copyArea');a.hidden=false;a.value=csv;a.select();$('copyStatus').textContent='Copy blocked here. The report is selected below, press Ctrl/Cmd+C.';};
+  try{navigator.clipboard.writeText(csv).then(()=>{$('copyStatus').textContent=`Copied ${last.issues.length} rows.`;},fallback);}catch(e){fallback();}
+};
+run();
+})();
+</script>

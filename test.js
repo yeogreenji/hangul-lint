@@ -1,0 +1,36 @@
+const K = require('./lint.js'); const assert = require('assert');
+let n = 0; const t = (name, fn) => { fn(); n++; };
+const codes = (rows, o) => K.lint(rows, o).issues.map(i => i.code);
+t('placeholder missing', () => assert(codes([{ key: 'a', source: 'Hello {name}', target: '안녕하세요' }]).includes('PH_MISSING')));
+t('placeholder printf ok', () => assert(!codes([{ key: 'a', source: '%d items', target: '%d개 항목' }]).some(c => c.startsWith('PH'))));
+t('placeholder extra', () => assert(codes([{ key: 'a', source: 'Hi', target: '안녕 {user}' }]).includes('PH_EXTRA')));
+t('josa after variable', () => assert(codes([{ key: 'a', source: 'Delete {item}?', target: '{item}를 삭제할까요?' }]).includes('JOSA_VARIABLE')));
+t('josa ok with 을(를)', () => assert(!codes([{ key: 'a', source: 'Delete {item}?', target: '{item}을(를) 삭제할까요?' }]).includes('JOSA_VARIABLE')));
+t('literal 책를', () => assert(codes([{ key: 'a', source: 'Read the book', target: '책를 읽으세요' }]).includes('JOSA')));
+t('literal 사과을', () => assert(codes([{ key: 'a', source: 'Eat apple', target: '사과을 드세요' }]).includes('JOSA')));
+t('가을 no FP', () => assert(!codes([{ key: 'a', source: 'Autumn event', target: '가을 이벤트' }]).includes('JOSA')));
+t('correct josa no FP', () => assert(!codes([{ key: 'a', source: 'Save file', target: '파일을 저장하고 설정을 확인하세요' }]).includes('JOSA')));
+t('digit 3가', () => assert(codes([{ key: 'a', source: '3 left', target: '3가 남았어요' }]).includes('JOSA')));
+t('digit 2가 ok', () => assert(!codes([{ key: 'a', source: '2 left', target: '2가 남았어요' }]).includes('JOSA')));
+t('으로 after vowel', () => assert(codes([{ key: 'a', source: 'go to tree', target: '나무으로 가세요' }]).includes('JOSA')));
+t('spelling 되요', () => assert(codes([{ key: 'a', source: 'OK', target: '이제 되요' }]).includes('SPELLING')));
+t('level mixed', () => assert(codes([{ key: 'a', source: 'x. y.', target: '저장합니다. 다시 해요.' }]).includes('LEVEL_MIXED')));
+t('level diff', () => {
+  const rows = [{ key: 'a', source: 'a', target: '저장했어요' }, { key: 'b', source: 'b', target: '삭제했어요' }, { key: 'c', source: 'c', target: '완료되었습니다' }];
+  assert(K.lint(rows).issues.find(i => i.key === 'c' && i.code === 'LEVEL_DIFF'));
+});
+t('untranslated', () => assert(codes([{ key: 'a', source: 'Settings', target: 'Settings' }]).includes('UNTRANSLATED')));
+t('empty', () => assert(codes([{ key: 'a', source: 'Settings', target: '' }]).includes('EMPTY')));
+t('length', () => assert(codes([{ key: 'a', source: 'Save', target: '현재 문서를 저장합니다' }]).includes('LENGTH')));
+t('glossary', () => assert(codes([{ key: 'a', source: 'Open Inventory', target: '가방 열기' }], { glossary: [{ source: 'Inventory', target: '인벤토리' }] }).includes('GLOSSARY')));
+t('inconsistent', () => assert(codes([{ key: 'a', source: 'Cancel', target: '취소' }, { key: 'b', source: 'Cancel', target: '닫기' }]).includes('INCONSISTENT')));
+t('newline', () => assert(codes([{ key: 'a', source: 'a\nb', target: '가나' }]).includes('NEWLINES')));
+t('json nested', () => { const r = K.fromJsonPair('{"a":{"b":"Hi {n}"}}', '{"a":{"b":"안녕 {n}"}}'); assert.equal(r[0].key, 'a.b'); assert.equal(r[0].target, '안녕 {n}'); });
+t('csv header', () => { const r = K.fromCSV('key,en,ko\nbtn,"Save, now",저장\n'); assert.equal(r[0].source, 'Save, now'); assert.equal(r[0].target, '저장'); });
+t('csv out', () => assert(K.toCSV([{ key: 'k', severity: 'error', code: 'X', message: 'a"b', fix: '', source: 's', target: 't' }]).includes('"a""b"')));
+t('clean file no errors', () => {
+  const rows = [{ key: 'a', source: 'Welcome back, {name}!', target: '{name}님, 다시 오신 것을 환영해요!' }, { key: 'b', source: 'You have %d new messages.', target: '새 메시지가 %d개 있어요.' }];
+  const r = K.lint(rows); assert.equal(r.summary.error, 0); assert.equal(r.summary.warning, 0, JSON.stringify(r.issues));
+});
+t('mixed 힘내요', () => assert.equal(K.speechLevel('환영합니다. 오늘도 힘내요!'), 'mixed'));
+console.log(n + ' tests passed');
