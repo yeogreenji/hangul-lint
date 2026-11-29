@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hangul Lint Pro</title>
+<meta name="description" content="Korean localization QA for XLIFF, PO, Android, iOS, JSON, CSV and Korean subtitles (SRT/VTT). Runs in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Layout: one working column — input panel on top, findings ledger below, like a proofreader's marked galley */
+:root{
+  --bg:#f5f6f8; --panel:#ffffff; --fg:#1b2130; --muted:#5d6678; --line:#dde1e8;
+  --accent:#2f4bd6; --accent-ink:#ffffff; --mark:#fff2b8;
+  --err:#c62f3b; --warn:#b06a00; --info:#3b6ea8;
+  --err-bg:#fde8ea; --warn-bg:#fff1dc; --info-bg:#e6f0fb;
+  --sans:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12151c; --panel:#1a1f29; --fg:#e7eaf0; --muted:#9aa3b5; --line:#2c3341;
+  --accent:#7d93ff; --accent-ink:#0d1020; --mark:#4a4115;
+  --err:#ff7a84; --warn:#f2b35a; --info:#86b4ec;
+  --err-bg:#3a1c21; --warn-bg:#3a2b14; --info-bg:#182b40; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12151c; --panel:#1a1f29; --fg:#e7eaf0; --muted:#9aa3b5; --line:#2c3341;
+  --accent:#7d93ff; --accent-ink:#0d1020; --mark:#4a4115;
+  --err:#ff7a84; --warn:#f2b35a; --info:#86b4ec;
+  --err-bg:#3a1c21; --warn-bg:#3a2b14; --info-bg:#182b40; color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+header{display:grid;gap:6px}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+h1{font-size:28px;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1 .k{font-family:var(--mono);font-weight:600;color:var(--accent)}
+.tag{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.lede{margin:0;color:var(--muted);max-width:68ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:14px;min-width:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{font:inherit;font-size:14px;border:1px solid var(--line);background:transparent;color:var(--fg);padding:6px 12px;border-radius:999px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:720px){.grid2{grid-template-columns:1fr}}
+label{font-size:13px;color:var(--muted);display:grid;gap:4px;min-width:0}
+textarea,input,select{font:inherit;font-size:13px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}
+textarea{font-family:var(--mono);min-height:150px;resize:vertical}
+textarea:focus,input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{font:inherit;font-weight:500;border:0;border-radius:6px;padding:9px 16px;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.hint{font-size:12px;color:var(--muted)}
+.summary{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;font-family:inherit;font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--fg)}
+.chip.error{color:var(--err)}.chip.warning{color:var(--warn)}.chip.info{color:var(--info)}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--bg);position:sticky;top:0}
+td.key,td.code{font-family:var(--mono);font-size:12px;white-space:nowrap}
+td.txt{max-width:280px;word-break:break-word}
+.sev{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:4px}
+.sev.error{background:var(--err-bg);color:var(--err)}.sev.warning{background:var(--warn-bg);color:var(--warn)}.sev.info{background:var(--info-bg);color:var(--info)}
+.fix{font-family:var(--mono);font-size:12px;background:var(--mark);padding:1px 4px;border-radius:3px}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 18px;margin:0;padding:0;list-style:none;font-size:13px}
+.rules b{font-family:var(--mono);font-size:12px;color:var(--accent)}
+footer{font-size:12px;color:var(--muted)}
+.sr{position:absolute;left:-9999px}
+#copyArea{width:100%;min-height:80px}
+.plan{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.badge{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:4px;border:1px solid var(--line);color:var(--muted)}
+.badge.pro{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.lic{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.lic input{width:min(320px,100%);font-family:var(--mono)}
+.drop{border:1px dashed var(--line);border-radius:8px;padding:14px;text-align:center;color:var(--muted);font-size:13px}
+.drop.over{border-color:var(--accent);color:var(--fg)}
+.files{font-size:12px;color:var(--muted);font-family:var(--mono)}
+.lock{font-size:12px;color:var(--warn)}
+.opts label{align-content:start}.grid2>*{min-width:0}a.btn{text-decoration:none;display:inline-block}.drop input{max-width:100%}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head><body>
+<div class="wrap">
+  <header>
+    <div class="brand"><h1><span class="k">한글</span> Hangul Lint Pro</h1><span class="tag">Korean localization &amp; subtitle QA</span></div>
+    <p class="lede">Check Korean translations in XLIFF, PO, Android, iOS, JSON and CSV files, and Korean subtitles against Netflix-style limits. Particles after variables, broken placeholders, mixed speech levels, misspellings, line length and reading speed. Everything runs in your browser. Files never leave this page.</p>
+  </header>
+
+  <section class="panel" aria-label="Plan">
+    <div class="plan">
+      <div class="row"><span class="badge" id="planBadge">Free</span><span class="hint" id="planText">Free plan: up to 200 strings or subtitles per check, results on screen.</span></div>
+      <div class="lic" id="licBox">
+        <label for="licKey" class="sr">License key</label>
+        <input id="licKey" placeholder="Pro license key" autocomplete="off" spellcheck="false">
+        <button class="btn ghost" id="licBtn">Activate</button>
+        <a class="btn" id="buyBtn" href="#" target="_blank" rel="noopener">Get Pro</a>
+      </div>
+    </div>
+    <span class="hint" id="licStatus" role="status"></span>
+  </section>
+
+  <section class="panel" aria-label="Input">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-mode="single">Strings file</button>
+      <button role="tab" aria-selected="false" data-mode="pair">Source + Korean files</button>
+      <button role="tab" aria-selected="false" data-mode="subs">Korean subtitles</button>
+    </div>
+    <div id="mode-single" class="grid2" style="grid-template-columns:minmax(0,1fr)">
+      <label for="singleIn">XLIFF (.xlf), gettext (.po) or CSV/TSV with key, source, target. Paste or drop a file.
+        <textarea id="singleIn" spellcheck="false"></textarea></label>
+      <div class="drop" id="singleDrop">Drop a file here or <input type="file" id="singleFile" accept=".xlf,.xliff,.po,.csv,.tsv,.txt" style="width:auto"></div>
+    </div>
+    <div id="mode-pair" class="grid2" hidden>
+      <label for="pairSrc">Source file (en.json, values/strings.xml, en.lproj/Localizable.strings)<textarea id="pairSrc" spellcheck="false"></textarea><input type="file" id="pairSrcFile" accept=".json,.xml,.strings"></label>
+      <label for="pairTgt">Korean file (ko.json, values-ko/strings.xml, ko.lproj/Localizable.strings)<textarea id="pairTgt" spellcheck="false"></textarea><input type="file" id="pairTgtFile" accept=".json,.xml,.strings"></label>
+    </div>
+    <div id="mode-subs" class="grid2" style="grid-template-columns:minmax(0,1fr)" hidden>
+      <label for="subsIn">Korean SRT or WebVTT
+        <textarea id="subsIn" spellcheck="false"></textarea></label>
+      <div class="drop" id="subsDrop">Drop a subtitle file here or <input type="file" id="subsFile" accept=".srt,.vtt,.txt" style="width:auto"></div>
+      <div class="opts">
+        <label for="preset">Limits
+          <select id="preset"><option value="netflix-adult">Adult: 16 per line, 12 per second</option><option value="netflix-kids">Children: 16 per line, 9 per second</option><option value="netflix-sdh-adult">SDH adult: 14 per second</option><option value="netflix-sdh-kids">SDH children: 11 per second</option></select></label>
+        <label for="gap">Minimum gap between subtitles (ms, 0 = off)<input id="gap" type="number" min="0" step="1" value="0"></label>
+      </div>
+    </div>
+    <div class="opts" id="stringOpts">
+      <label for="level">Expected speech level
+        <select id="level"><option value="auto">Detect from file</option><option value="polite">해요체 (polite)</option><option value="formal">합니다체 (formal)</option><option value="plain">반말·해라체 (plain)</option></select></label>
+      <label for="ratio">Flag when Korean is wider than source by
+        <select id="ratio"><option value="1.3">1.3×</option><option value="1.6">1.6×</option><option value="2" selected>2×</option><option value="99">Off</option></select></label>
+      <label for="gloss">Glossary, one per line (<code>Inventory = 인벤토리</code>) or load a CSV
+        <textarea id="gloss" style="min-height:60px" spellcheck="false">Inventory = 인벤토리</textarea><input type="file" id="glossFile" accept=".csv,.tsv,.txt"></label>
+    </div>
+    <div class="row"><button class="btn" id="run">Check</button><span class="hint" id="status" role="status"></span></div>
+  </section>
+
+  <section class="panel" aria-label="Findings">
+    <div class="summary" id="summary"></div>
+    <div class="tablebox"><table>
+      <thead><tr><th>Severity</th><th>Key</th><th>Rule</th><th>Finding</th><th>Suggestion</th><th>Text</th></tr></thead>
+      <tbody id="out"><tr><td colspan="6" class="empty">Press “Check”.</td></tr></tbody>
+    </table></div>
+    <div class="row"><button class="btn ghost" id="dlCsv">Download CSV (Excel)</button><button class="btn ghost" id="dlHtml">Download HTML report</button><span class="lock" id="dlLock"></span></div>
+  </section>
+
+  <section class="panel" aria-label="Rules">
+    <strong>What it checks</strong>
+    <ul class="rules">
+      <li><b>PH_MISSING / PH_EXTRA</b> — {name}, %s, %1$s, %@, ${v}, XLIFF inline tags</li>
+      <li><b>JOSA_VARIABLE</b> — fixed particle after a variable, e.g. {item}를</li>
+      <li><b>JOSA</b> — particle that doesn’t match the final consonant (3가 → 3이)</li>
+      <li><b>LEVEL_MIXED / LEVEL_DIFF</b> — 합니다·해요·반말 mixed</li>
+      <li><b>SPELLING</b> — frequent errors: 되요→돼요, 몇일→며칠, 할께→할게</li>
+      <li><b>GLOSSARY / INCONSISTENT</b> — required terms, same source with different translations</li>
+      <li><b>SUB_CPL / SUB_CPS</b> — 16 characters per line, reading speed (Latin, spaces and punctuation count half)</li>
+      <li><b>SUB_SHORT / SUB_LONG / SUB_OVERLAP / SUB_LINES</b> — 5/6 s minimum, 7 s maximum, overlaps, 2 lines</li>
+      <li><b>SUB_END_PUNCT / SUB_ELLIPSIS / SUB_DIALOGUE</b> — no final period or comma, single … character, dialogue dashes</li>
+    </ul>
+  </section>
+  <footer>Subtitle limits follow the public Netflix Korean Timed Text Style Guide and General Requirements. Hangul Lint is not affiliated with Netflix. Rule-based checker: particle rules are tuned to avoid false alarms, so some errors can slip through. A native reviewer is still the final check.</footer>
+</div>
+<script>/* Gumroad membership product_id (Product > Edit > License key). Empty = sign-up not open yet. */
+window.HLPRO_PRODUCT_ID = window.HLPRO_PRODUCT_ID || "";
+window.HLPRO_BUY_URL = "https://jihyunan.gumroad.com/l/hangul-lint-pro";</script>
+<script src="lint.js"></script>
+<script src="pro.js"></script>
+<script src="app.js"></script>
+</body></html>

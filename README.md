@@ -33,6 +33,9 @@ node cli.js en.json ko.json --strict    # fail CI on warnings
     level: polite
 ```
 
+## Hangul Lint Pro
+**[Hangul Lint Pro](https://yeogreenji.github.io/hangul-lint/pro/)** adds XLIFF 1.2/2.0, gettext PO, Android `strings.xml` and iOS `Localizable.strings` pairs, and Korean subtitle QA for SRT/WebVTT (16 characters per line, reading speed, duration, overlaps, punctuation, based on the public Netflix Korean Timed Text Style Guide). Free for up to 200 strings per check. A Pro membership removes the limit and adds CSV and HTML report downloads. It runs in the browser like the free checker.
+
 ## Need Korean strings, not just checks?
 **[Korean Game UI Strings Pack](https://jihyunan.gumroad.com/l/korean-game-ui-strings)**: 183 ready-to-ship game UI strings (menus, settings, inventory, combat, quests, shop, errors) in polite 해요체 and formal 합니다체, josa-safe placeholders, JSON + CSV. [Free 30-string sample](https://jihyunan.gumroad.com/l/korean-game-ui-strings-free).
 
