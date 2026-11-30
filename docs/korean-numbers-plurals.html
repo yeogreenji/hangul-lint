@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Korean Numbers, Counters and Plurals in UI Strings (i18n Guide)</title>
+<meta name="description" content="How to localize numbers into Korean: why Korean needs only the plural category other, which counter word to use (개, 명, 회, 건), particles after numbers ({count}개가), 만-based large numbers, dates and currency. With ICU and i18next examples.">
+<link rel="canonical" href="https://yeogreenji.github.io/hangul-lint/korean-numbers-plurals.html">
+<meta property="og:title" content="Korean numbers, counters and plurals in UI strings">
+<meta property="og:description" content="One plural form, the right counter word, and particles that never break. A developer guide to Korean numbers.">
+<meta property="og:type" content="article">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Korean numbers, counters and plurals in UI strings","inLanguage":"en","about":["Korean localization","UX writing","Korean plurals"],"url":"https://yeogreenji.github.io/hangul-lint/korean-numbers-plurals.html"}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--fg:#1b2130;--muted:#5d6678;--line:#dde1e8;--accent:#2f4bd6;--code:#eef0f5;
+--sans:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#12151c;--panel:#1a1f29;--fg:#e7eaf0;--muted:#9aa3b5;--line:#2c3341;--accent:#7d93ff;--code:#222836;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151c;--panel:#1a1f29;--fg:#e7eaf0;--muted:#9aa3b5;--line:#2c3341;--accent:#7d93ff;--code:#222836;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16px;line-height:1.65}
+main{max-width:760px;margin:0 auto;padding:28px 16px 64px}
+h1{font-size:1.75rem;line-height:1.25;margin:.2em 0 .4em}
+h2{font-size:1.2rem;margin:2em 0 .5em}
+a{color:var(--accent)}
+.lede{color:var(--muted)}
+table{border-collapse:collapse;width:100%;background:var(--panel);font-size:.95rem}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.scroll{overflow-x:auto}
+code,pre{font-family:var(--mono);font-size:.88rem}
+code{background:var(--code);padding:1px 5px;border-radius:4px}
+pre{background:var(--code);padding:14px;border-radius:8px;overflow-x:auto;line-height:1.5}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:1.5em 0}
+nav{font-size:.92rem;margin-bottom:12px}
+footer{margin-top:3em;color:var(--muted);font-size:.9rem}
+h1,th,td,p,li{word-break:keep-all;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="./">Hangul Lint</a> · <a href="korean-particles-placeholders.html">Particles after placeholders</a> · <a href="korean-ui-speech-levels.html">Speech levels</a> · Numbers and plurals</nav>
+<h1>Korean numbers, counters and plurals in UI strings</h1>
+<p class="lede">English UI juggles "1 item" and "3 items". Korean has no plural form to switch, but it adds two things English does not have: counter words (개, 명, 회) and particles that change with how the number is read. Get those right and most number strings become simpler than in English.</p>
+
+<h2>Korean has one plural category</h2>
+<p>In CLDR, Korean uses only the <code>other</code> plural category, for both cardinal and ordinal numbers. You can check it in any modern browser:</p>
+<pre>new Intl.PluralRules("ko").resolvedOptions().pluralCategories
+// ["other"]</pre>
+<p>So an English pair like <code>one: "{count} item"</code> / <code>other: "{count} items"</code> becomes a single Korean string:</p>
+<pre>// ICU MessageFormat
+"{count, plural, other {#개}}"
+
+// i18next (key_other is the only form Korean needs)
+"items_other": "{{count}}개"</pre>
+<p>Translators sometimes fill a <code>one</code> form anyway. It does no harm, but it is never used.</p>
+
+<h2>Use a counter word after the number</h2>
+<p>Korean counts things with a counter noun after the number. Picking the right one is part of the translation, not decoration.</p>
+<div class="scroll"><table>
+<tr><th>Counter</th><th>Used for</th><th>Example</th></tr>
+<tr><td>개</td><td>General items, slots, files</td><td>3개 선택됨</td></tr>
+<tr><td>명</td><td>People, players, members</td><td>참가자 12명</td></tr>
+<tr><td>회 / 번</td><td>Times, attempts</td><td>남은 시도 2회</td></tr>
+<tr><td>건</td><td>Records, notifications, orders</td><td>새 알림 5건</td></tr>
+<tr><td>장</td><td>Photos, cards, tickets, sheets</td><td>사진 4장</td></tr>
+<tr><td>판</td><td>Matches, rounds of a game</td><td>10판 승리</td></tr>
+<tr><td>일 / 시간 / 분 / 초</td><td>Days, hours, minutes, seconds</td><td>3일 남음</td></tr>
+<tr><td>원</td><td>Korean won</td><td>12,000원</td></tr>
+</table></div>
+<p>Write the number in digits. Native Korean numerals (한 개, 세 명) change form before counters, which is hard to generate correctly from a variable. Digits avoid the problem.</p>
+<p><b>Spacing:</b> counters are normally written with a space (세 개), but the Korean spelling rules allow attaching them to Arabic numerals (Hangul Orthography, Article 43). In UI, <code>3개</code> without a space is standard and keeps strings short.</p>
+
+<h2>Particles after numbers</h2>
+<p>A particle right after a bare number has to match how the number is read aloud, not how it looks:</p>
+<div class="scroll"><table>
+<tr><th>Number</th><th>Read as</th><th>Ends in a consonant?</th><th>Correct</th></tr>
+<tr><td>1, 3, 6, 7, 8, 10, 0</td><td>일, 삼, 육, 칠, 팔, 십, 영</td><td>Yes</td><td>1이, 3을, 10은</td></tr>
+<tr><td>2, 4, 5, 9</td><td>이, 사, 오, 구</td><td>No</td><td>2가, 4를, 5는</td></tr>
+</table></div>
+<p>With a placeholder you cannot know the last digit, so <code>{count}가 남았어요</code> is wrong for some values. The fix is free: put the counter between the number and the particle. The particle then attaches to the counter, which never changes.</p>
+<pre>✗  {count}가 남았어요        // "3가" is wrong
+✓  {count}개가 남았어요      // 개 has no final consonant → 가, always
+✓  {count}명이 참가했어요    // 명 ends in a consonant → 이, always</pre>
+
+<h2>Big numbers, dates and money</h2>
+<ul>
+<li><b>Large numbers group by 10,000 (만)</b>, not by thousands. Compact formatting does this for you: <code>new Intl.NumberFormat("ko-KR", {notation: "compact"}).format(12000)</code> → <code>1.2만</code>. Avoid hand-translating "12K".</li>
+<li><b>Dates</b> run year, month, day: <code>Intl.DateTimeFormat("ko-KR", {dateStyle: "long"})</code> → <code>2026년 11월 30일</code>. The short form is <code>2026. 11. 30.</code></li>
+<li><b>Relative time</b>: <code>Intl.RelativeTimeFormat("ko", {numeric: "auto"})</code> gives <code>어제</code>, <code>3시간 후</code>.</li>
+<li><b>Money</b>: <code>₩12,000</code> (currency format) and <code>12,000원</code> (common in running text) are both fine. Pick one and keep it.</li>
+<li><b>Ordinals</b>: ranks use 위 (<code>1위</code>), sequences use 번째 (<code>3번째 시도</code>), editions use 제…회 (<code>제2회 대회</code>).</li>
+</ul>
+
+<div class="box">
+<p style="margin:0 0 .5em"><b>Check your files automatically.</b> <a href="./">Hangul Lint</a> flags particles that don't match the number before them (<code>3가</code>), fixed particles after placeholders, missing variables, mixed speech levels and common misspellings. It runs in the browser with nothing uploaded, or as a CLI and <a href="https://github.com/marketplace/actions/hangul-lint">GitHub Action</a>.</p>
+<p style="margin:0">Need ready-made strings? The <a href="https://jihyunan.gumroad.com/l/korean-game-ui-strings">Korean Game UI Strings Pack</a> (183 strings in 해요체 and 합니다체) puts counters after placeholders, like <code>{n}일</code> and <code>{n}시간</code>. Try the <a href="https://jihyunan.gumroad.com/l/korean-game-ui-strings-free">free 30-string sample</a> first.</p>
+</div>
+
+<footer>Written with AI assistance. The Intl outputs above were checked in Node.js; exact formatting can vary slightly between browsers and ICU versions. For story text, legal and payment strings, have a native reviewer do the final pass. Source: <a href="https://github.com/yeogreenji/hangul-lint">github.com/yeogreenji/hangul-lint</a> (MIT).</footer>
+</main>
+</body>
+</html>
