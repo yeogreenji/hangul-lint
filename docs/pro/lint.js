@@ -8,7 +8,7 @@
   const DIGIT_BATCHIM = { '0': true, '1': true, '2': false, '3': true, '4': false, '5': false, '6': true, '7': true, '8': true, '9': false };
   const DIGIT_RIEUL = { '1': true, '7': true, '8': true };
 
-  const PH_RE = /\{\{\s*[\w.]+\s*\}\}|\{[\w.]*(?::[^}]*)?\}|%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?[sdifuxXc@]|\$\{[\w.]+\}|<\/?[a-zA-Z][\w-]*[^>]*>|\[[a-zA-Z_][\w]*\]/g;
+  const PH_RE = /%\{\w+\}|\{\{\s*[\w.]+\s*\}\}|\{[\w.]*(?::[^}]*)?\}|%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?[sdifuxXc@]|\$\{[\w.]+\}|<\/?[a-zA-Z][\w-]*[^>]*>|\[[a-zA-Z_][\w]*\]/g;
 
   function placeholders(s) { return (String(s).match(PH_RE) || []).map(p => p.replace(/\s+/g, '')); }
 
@@ -73,7 +73,8 @@
     for (const e of ends) {
       if (/(습니다|읍니다|ㅂ니다|십시오|입니다|합니다|됩니다|습니까|니까)$/.test(e) || /[가-힣]니다$/.test(e)) levels.add('formal');
       else if (/([가-힣]요|죠)$/.test(e)) levels.add('polite');
-      else if (/(한다|했다|된다|있다|없다|이다|하라|해라|하자|니\?|냐|어|아|지|야|해|함|됨|음|임)$/.test(e) && /[가-힣]$/.test(e)) levels.add('plain');
+      // plain: clear verbal endings only. Noun-style status lines (완료됨, 일시정지, 없음) are a neutral UI style and are not counted.
+      else if ((/[가-힣]다$/.test(e) && !/니다$/.test(e)) || /(하라|해라|하자|냐|니\?|어\?|았어|었어|했어|할게|할래|거야|잖아)$/.test(e)) levels.add('plain');
     }
     if (!levels.size) return null;
     return levels.size === 1 ? [...levels][0] : 'mixed';

@@ -1,4 +1,9 @@
-<title>Hangul Lint</title>
+<meta charset="utf-8">
+<title>Hangul Lint: Free Korean Localization QA Checker (을/를 particle, placeholder, 해요체 check)</title>
+<link rel="canonical" href="https://yeogreenji.github.io/hangul-lint/">
+<meta property="og:title" content="Hangul Lint: free Korean localization QA checker">
+<meta property="og:description" content="Catch {item}를 particle bugs, missing placeholders, mixed speech levels and misspellings in Korean JSON/CSV strings. Runs in your browser.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Hangul Lint","applicationCategory":"DeveloperApplication","operatingSystem":"Any (web browser), Node.js CLI","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://yeogreenji.github.io/hangul-lint/","description":"Korean localization QA checker for game and app strings."}</script>
 <meta name="description" content="Free Korean localization QA checker: finds wrong particles (을/를, 이/가) after placeholders, missing variables, mixed speech levels and spelling errors in JSON or CSV strings.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -124,7 +129,7 @@ Quest = 퀘스트</textarea></label>
       <li><b>UNTRANSLATED / EMPTY / NEWLINES / WHITESPACE</b> — the usual hygiene</li>
     </ul>
   </section>
-  <footer><a href="pro/">Hangul Lint Pro</a>: XLIFF, PO, Android, iOS and Korean subtitle (SRT/VTT) checks, unlimited strings, CSV and HTML reports. · Need Korean game UI strings? <a href="https://jihyunan.gumroad.com/l/korean-game-ui-strings">Korean Game UI Strings Pack</a> (183 strings, 해요체 + 합니다체) · <a href="https://jihyunan.gumroad.com/l/korean-game-ui-strings-free">free sample</a>. Rule-based checker. Particle rules are tuned to avoid false alarms, so some errors can slip through. A native reviewer is still the final check.</footer>
+  <footer><a href="pro/">Hangul Lint Pro</a>: XLIFF, PO, Android, iOS and Korean subtitle (SRT/VTT) checks, unlimited strings, CSV and HTML reports. · <a href="korean-particles-placeholders.html">Guide: Korean particles after placeholders ({name}을/를)</a> · Need Korean game UI strings? <a href="https://jihyunan.gumroad.com/l/korean-game-ui-strings">Korean Game UI Strings Pack</a> (183 strings, 해요체 + 합니다체) · <a href="https://jihyunan.gumroad.com/l/korean-game-ui-strings-free">free sample</a>. Rule-based checker. Particle rules are tuned to avoid false alarms, so some errors can slip through. A native reviewer is still the final check.</footer>
 </div>
 
 <script>// K-LQA Lint engine — Korean localization QA rules. Pure functions, no I/O.
@@ -137,7 +142,7 @@ Quest = 퀘스트</textarea></label>
   const DIGIT_BATCHIM = { '0': true, '1': true, '2': false, '3': true, '4': false, '5': false, '6': true, '7': true, '8': true, '9': false };
   const DIGIT_RIEUL = { '1': true, '7': true, '8': true };
 
-  const PH_RE = /\{\{\s*[\w.]+\s*\}\}|\{[\w.]*(?::[^}]*)?\}|%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?[sdifuxXc@]|\$\{[\w.]+\}|<\/?[a-zA-Z][\w-]*[^>]*>|\[[a-zA-Z_][\w]*\]/g;
+  const PH_RE = /%\{\w+\}|\{\{\s*[\w.]+\s*\}\}|\{[\w.]*(?::[^}]*)?\}|%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?[sdifuxXc@]|\$\{[\w.]+\}|<\/?[a-zA-Z][\w-]*[^>]*>|\[[a-zA-Z_][\w]*\]/g;
 
   function placeholders(s) { return (String(s).match(PH_RE) || []).map(p => p.replace(/\s+/g, '')); }
 
@@ -202,7 +207,8 @@ Quest = 퀘스트</textarea></label>
     for (const e of ends) {
       if (/(습니다|읍니다|ㅂ니다|십시오|입니다|합니다|됩니다|습니까|니까)$/.test(e) || /[가-힣]니다$/.test(e)) levels.add('formal');
       else if (/([가-힣]요|죠)$/.test(e)) levels.add('polite');
-      else if (/(한다|했다|된다|있다|없다|이다|하라|해라|하자|니\?|냐|어|아|지|야|해|함|됨|음|임)$/.test(e) && /[가-힣]$/.test(e)) levels.add('plain');
+      // plain: clear verbal endings only. Noun-style status lines (완료됨, 일시정지, 없음) are a neutral UI style and are not counted.
+      else if ((/[가-힣]다$/.test(e) && !/니다$/.test(e)) || /(하라|해라|하자|냐|니\?|어\?|았어|었어|했어|할게|할래|거야|잖아)$/.test(e)) levels.add('plain');
     }
     if (!levels.size) return null;
     return levels.size === 1 ? [...levels][0] : 'mixed';

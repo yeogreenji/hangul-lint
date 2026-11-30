@@ -33,4 +33,6 @@ t('clean file no errors', () => {
   const r = K.lint(rows); assert.equal(r.summary.error, 0); assert.equal(r.summary.warning, 0, JSON.stringify(r.issues));
 });
 t('mixed 힘내요', () => assert.equal(K.speechLevel('환영합니다. 오늘도 힘내요!'), 'mixed'));
+t('noun status not plain', () => { assert.equal(K.speechLevel('업로드 일시정지'), null); assert.equal(K.speechLevel('인터넷에 연결됨'), null); });
+t('plain verbal', () => assert.equal(K.speechLevel('파일을 저장했다.'), 'plain'));
 console.log(n + ' tests passed');

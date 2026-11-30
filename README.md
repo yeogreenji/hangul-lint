@@ -4,6 +4,8 @@ Find the Korean translation bugs that generic QA tools miss, before your players
 
 **Try it in your browser:** https://yeogreenji.github.io/hangul-lint/ (runs locally, your strings never leave the page)
 
+Guide: [Korean particles after placeholders ({name}을/를) and a tested `josa()` function](https://yeogreenji.github.io/hangul-lint/korean-particles-placeholders.html)
+
 ## What it catches
 | Rule | Example | Fix |
 |---|---|---|
