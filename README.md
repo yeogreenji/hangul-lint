@@ -28,7 +28,7 @@ node cli.js en.json ko.json --strict    # fail CI on warnings
 
 ## GitHub Action
 ```yaml
-- uses: yeogreenji/hangul-lint@main
+- uses: yeogreenji/hangul-lint@v1.0.0
   with:
     source: locales/en.json
     target: locales/ko.json
