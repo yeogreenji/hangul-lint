@@ -5,11 +5,21 @@ inputs:
   target: {description: Korean JSON file (omit for CSV), required: false, default: ''}
   level: {description: polite|formal|plain|auto, required: false, default: auto}
   strict: {description: Fail on warnings too, required: false, default: 'false'}
+branding:
+  icon: check-square
+  color: blue
 runs:
   using: composite
   steps:
     - shell: bash
+      env:
+        HL_SOURCE: ${{ inputs.source }}
+        HL_TARGET: ${{ inputs.target }}
+        HL_LEVEL: ${{ inputs.level }}
+        HL_STRICT: ${{ inputs.strict }}
       run: |
-        flags="--level ${{ inputs.level }}"
-        [ "${{ inputs.strict }}" = "true" ] && flags="$flags --strict"
-        node "${{ github.action_path }}/cli.js" "${{ inputs.source }}" ${{ inputs.target }} $flags
+        args=("$HL_SOURCE")
+        [ -n "$HL_TARGET" ] && args+=("$HL_TARGET")
+        args+=(--level "$HL_LEVEL")
+        [ "$HL_STRICT" = "true" ] && args+=(--strict)
+        node "$GITHUB_ACTION_PATH/cli.js" "${args[@]}"
