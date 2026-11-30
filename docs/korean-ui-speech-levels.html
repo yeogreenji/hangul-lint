@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Korean UI Speech Levels: 해요체 vs 합니다체 for Apps and Games</title>
+<meta name="description" content="Which Korean politeness level to use in app and game UI: 해요체 (저장했어요) or 합니다체 (저장되었습니다). Conversion table for buttons, toasts, errors, prompts and confirmations, plus common mistakes like mixed levels, 당신 and honorifics on objects.">
+<link rel="canonical" href="https://yeogreenji.github.io/hangul-lint/korean-ui-speech-levels.html">
+<meta property="og:title" content="Korean UI speech levels: 해요체 vs 합니다체">
+<meta property="og:description" content="Pick one politeness level for Korean UI and apply it consistently. Conversion table and common mistakes.">
+<meta property="og:type" content="article">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Korean UI speech levels: 해요체 vs 합니다체 for apps and games","inLanguage":"en","about":["Korean localization","UX writing","Korean speech levels"],"url":"https://yeogreenji.github.io/hangul-lint/korean-ui-speech-levels.html"}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--fg:#1b2130;--muted:#5d6678;--line:#dde1e8;--accent:#2f4bd6;--code:#eef0f5;
+--sans:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#12151c;--panel:#1a1f29;--fg:#e7eaf0;--muted:#9aa3b5;--line:#2c3341;--accent:#7d93ff;--code:#222836;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151c;--panel:#1a1f29;--fg:#e7eaf0;--muted:#9aa3b5;--line:#2c3341;--accent:#7d93ff;--code:#222836;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16px;line-height:1.65}
+main{max-width:760px;margin:0 auto;padding:28px 16px 64px}
+h1{font-size:1.75rem;line-height:1.25;margin:.2em 0 .4em}
+h2{font-size:1.2rem;margin:2em 0 .5em}
+a{color:var(--accent)}
+.lede{color:var(--muted)}
+table{border-collapse:collapse;width:100%;background:var(--panel);font-size:.95rem}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.scroll{overflow-x:auto}
+code,pre{font-family:var(--mono);font-size:.88rem}
+code{background:var(--code);padding:1px 5px;border-radius:4px}
+pre{background:var(--code);padding:14px;border-radius:8px;overflow-x:auto;line-height:1.5}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:1.5em 0}
+nav{font-size:.92rem;margin-bottom:12px}
+footer{margin-top:3em;color:var(--muted);font-size:.9rem}
+h1,th,td,p,li{word-break:keep-all;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="./">Hangul Lint</a> · <a href="korean-particles-placeholders.html">Particles after placeholders</a> · Speech levels</nav>
+<h1>Korean UI speech levels: 해요체 vs 합니다체 for apps and games</h1>
+<p class="lede">Korean verbs change their ending with the level of politeness. English UI text has no equivalent, so translations often switch levels from string to string, and the product ends up sounding like several people wrote it. The fix is to choose one level per register and apply it everywhere.</p>
+
+<h2>The three levels you will meet in UI</h2>
+<div class="scroll"><table>
+<tr><th>Level</th><th>Example</th><th>How it reads</th><th>Where it is commonly used</th></tr>
+<tr><td><b>합니다체</b> (formal polite)</td><td>저장되었습니다</td><td>Formal, official</td><td>Banking, government, legal and payment notices, many PC games and enterprise software</td></tr>
+<tr><td><b>해요체</b> (informal polite)</td><td>저장했어요</td><td>Polite but friendly</td><td>Many consumer apps and mobile games, onboarding, tips</td></tr>
+<tr><td><b>Plain / noun style</b></td><td>저장 완료, 저장</td><td>Neutral, compact</td><td>Buttons, labels, menu items, headings, status badges</td></tr>
+</table></div>
+<p>These are common patterns, not rules. Korean products differ, and some mix 합니다체 for legal or payment text with 해요체 elsewhere on purpose. What matters is that each kind of message uses one level consistently.</p>
+
+<h2>Conversion table</h2>
+<div class="scroll"><table>
+<tr><th>String type</th><th>English</th><th>해요체</th><th>합니다체</th></tr>
+<tr><td>Button</td><td>Save</td><td colspan="2">저장 (no ending in either style)</td></tr>
+<tr><td>Toast</td><td>Saved.</td><td>저장했어요.</td><td>저장되었습니다.</td></tr>
+<tr><td>Error</td><td>Can't connect to the network.</td><td>네트워크에 연결할 수 없어요.</td><td>네트워크에 연결할 수 없습니다.</td></tr>
+<tr><td>Prompt</td><td>Enter your name.</td><td>이름을 입력해 주세요.</td><td>이름을 입력해 주십시오.</td></tr>
+<tr><td>Confirm</td><td>Delete this item?</td><td>이 아이템을 삭제할까요?</td><td>이 아이템을 삭제하시겠습니까?</td></tr>
+<tr><td>Empty state</td><td>No messages yet.</td><td>아직 메시지가 없어요.</td><td>아직 메시지가 없습니다.</td></tr>
+<tr><td>Loading</td><td>Loading…</td><td colspan="2">불러오는 중… (noun style works for both)</td></tr>
+</table></div>
+<p><code>입력하세요</code> is also polite and very common in forms. It sits between the two columns and pairs naturally with 해요체.</p>
+
+<h2>Common mistakes</h2>
+<ul>
+<li><b>Mixing levels in one flow.</b> <code>저장되었습니다.</code> followed by <code>다시 시도해 보세요?</code> and <code>완료했어</code> in the same screen. Pick one.</li>
+<li><b>Accidental 반말.</b> Endings like <code>했어</code>, <code>할게</code>, <code>하자</code> are casual speech. Fine for a friendly game character, wrong for system messages.</li>
+<li><b>Translating "you" as 당신.</b> In UI it sounds distant or even rude. Usually drop the subject: "Your order has shipped" → <code>주문한 상품이 발송되었어요.</code></li>
+<li><b>Honorifics on objects.</b> <code>주문하신 상품이 도착하셨습니다</code> honors the parcel, not the customer. Use <code>주문하신 상품이 도착했습니다.</code></li>
+<li><b>Common misspellings in polite endings.</b> <code>되요</code> → <code>돼요</code>, <code>할께요</code> → <code>할게요</code>, <code>몇일</code> → <code>며칠</code>.</li>
+</ul>
+
+<h2>Games: system text vs character voice</h2>
+<p>Keep the system voice (menus, settings, errors, store) on one level, and let characters speak however their personality demands. A gruff mercenary can use 반말 in dialogue while the inventory still says <code>가방이 가득 찼어요.</code> Mark dialogue keys separately so your QA does not flag them.</p>
+
+<div class="box">
+<p style="margin:0 0 .5em"><b>Find mixed levels automatically.</b> <a href="./">Hangul Lint</a> reads your JSON or CSV locale files in the browser (nothing is uploaded) and reports which strings use 합니다체, 해요체 or plain endings, so you can spot the odd ones out. It also checks particles after placeholders, missing variables and common misspellings. Available as a CLI and a <a href="https://github.com/marketplace/actions/hangul-lint">GitHub Action</a>.</p>
+<p style="margin:0">Need ready-made strings? The <a href="https://jihyunan.gumroad.com/l/korean-game-ui-strings-free">free 30-string Korean game UI sample</a> ships every string in both 해요체 and 합니다체. The <a href="https://jihyunan.gumroad.com/l/korean-game-ui-strings">full pack</a> has 183 strings.</p>
+</div>
+
+<footer>Written with AI assistance. Usage notes describe common practice in Korean products, not fixed rules. For story text, legal and payment strings, have a native reviewer do the final pass. Source: <a href="https://github.com/yeogreenji/hangul-lint">github.com/yeogreenji/hangul-lint</a> (MIT).</footer>
+</main>
+</body>
+</html>
