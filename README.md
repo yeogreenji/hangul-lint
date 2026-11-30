@@ -27,6 +27,8 @@ node cli.js en.json ko.json --strict    # fail CI on warnings
 ```
 
 ## GitHub Action
+[GitHub Marketplace listing](https://github.com/marketplace/actions/hangul-lint)
+
 ```yaml
 - uses: yeogreenji/hangul-lint@v1.0.0
   with:
