@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Korean Game Localization QA Checklist (Text, Layout, Input, Store)</title>
+<meta name="description" content="A practical QA checklist for shipping a game in Korean: particles and placeholders, speech levels, line breaking and overflow, Hangul font coverage, IME input, byte-length limits, sorting, and Korea-specific store requirements such as gacha probability disclosure.">
+<link rel="canonical" href="https://yeogreenji.github.io/hangul-lint/korean-game-localization-qa-checklist.html">
+<meta property="og:title" content="Korean game localization QA checklist">
+<meta property="og:description" content="What to check before you ship a game in Korean: text, layout, input and store.">
+<meta property="og:type" content="article">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Korean game localization QA checklist","inLanguage":"en","about":["Korean localization","UX writing","Korean plurals"],"url":"https://yeogreenji.github.io/hangul-lint/korean-game-localization-qa-checklist.html"}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--fg:#1b2130;--muted:#5d6678;--line:#dde1e8;--accent:#2f4bd6;--code:#eef0f5;
+--sans:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#12151c;--panel:#1a1f29;--fg:#e7eaf0;--muted:#9aa3b5;--line:#2c3341;--accent:#7d93ff;--code:#222836;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151c;--panel:#1a1f29;--fg:#e7eaf0;--muted:#9aa3b5;--line:#2c3341;--accent:#7d93ff;--code:#222836;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16px;line-height:1.65}
+main{max-width:760px;margin:0 auto;padding:28px 16px 64px}
+h1{font-size:1.75rem;line-height:1.25;margin:.2em 0 .4em}
+h2{font-size:1.2rem;margin:2em 0 .5em}
+a{color:var(--accent)}
+.lede{color:var(--muted)}
+table{border-collapse:collapse;width:100%;background:var(--panel);font-size:.95rem}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.scroll{overflow-x:auto}
+code,pre{font-family:var(--mono);font-size:.88rem}
+code{background:var(--code);padding:1px 5px;border-radius:4px}
+pre{background:var(--code);padding:14px;border-radius:8px;overflow-x:auto;line-height:1.5}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:1.5em 0}
+nav{font-size:.92rem;margin-bottom:12px}
+footer{margin-top:3em;color:var(--muted);font-size:.9rem}
+h1,th,td,p,li{word-break:keep-all;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="./">Hangul Lint</a> · <a href="korean-particles-placeholders.html">Particles</a> · <a href="korean-ui-speech-levels.html">Speech levels</a> · <a href="korean-numbers-plurals.html">Numbers</a> · QA checklist</nav>
+<h1>Korean game localization QA checklist</h1>
+<p class="lede">Translation is the part everyone budgets for. The bugs Korean players actually screenshot are usually QA bugs: a particle that doesn't fit the player's name, a button that overflows, a chat box that eats the last syllable. This checklist covers what to verify before you ship, grouped by where the problem lives.</p>
+
+<h2>1. Text</h2>
+<ul>
+<li><b>Particles after variables.</b> <code>{name}이</code> breaks for names without a final consonant. Use <code>{name}이(가)</code>, a josa function, or rewrite. <a href="korean-particles-placeholders.html">Guide</a></li>
+<li><b>Particles after numbers.</b> <code>{count}가</code> breaks for 1, 3, 6, 7, 8, 0. Put a counter in between: <code>{count}개가</code>. <a href="korean-numbers-plurals.html">Guide</a></li>
+<li><b>Placeholders survive translation.</b> Every <code>{var}</code>, <code>%s</code>, <code>&lt;b&gt;</code> and color tag in the source exists in the Korean string, none added, none renamed.</li>
+<li><b>One speech level per register.</b> System text in 해요체 or 합니다체, not both. Character dialogue can differ. <a href="korean-ui-speech-levels.html">Guide</a></li>
+<li><b>Terminology is consistent.</b> The same item, stat or currency has one Korean name everywhere, including the store page and patch notes.</li>
+<li><b>Common misspellings.</b> 되요 → 돼요, 몇일 → 며칠, 할께 → 할게, 않 vs 안.</li>
+<li><b>No untranslated leftovers</b> and no machine-translated "you" (당신) in system messages.</li>
+</ul>
+
+<h2>2. Layout</h2>
+<ul>
+<li><b>Overflow.</b> Korean is often shorter than English in characters, but each syllable is a full-width glyph. Check buttons and tabs at the real font and size, not character counts.</li>
+<li><b>Line breaking.</b> By default many engines break Korean between any two syllables, splitting words. On the web use <code>word-break: keep-all</code>; in engines, check the text component's CJK line-break setting.</li>
+<li><b>Font coverage.</b> Modern Hangul has 11,172 precomposed syllables. Fonts subset to the 2,350 most common (KS X 1001) will show missing-glyph boxes for rarer syllables in player names and chat. Test with uncommon syllables such as 똠, 쌰, 휑.</li>
+<li><b>Font license.</b> Confirm the Korean font allows embedding in a commercial game. Many popular free Korean fonts use the SIL Open Font License, which does.</li>
+</ul>
+
+<h2>3. Input</h2>
+<ul>
+<li><b>IME composition.</b> Korean is typed through an IME that composes syllables. If Enter submits while a syllable is still composing, the last syllable is lost or duplicated. On the web, ignore key events while <code>event.isComposing</code> is true (some browsers report <code>keyCode 229</code>).</li>
+<li><b>Name and chat validation</b> accepts Hangul. Filters written for ASCII often reject it.</li>
+<li><b>Length limits in bytes.</b> A Hangul syllable is 3 bytes in UTF-8. A 16-byte name field fits only 5 syllables. Decide limits in characters, then size storage to match.</li>
+<li><b>Sorting.</b> Use <code>Intl.Collator("ko")</code> or your engine's locale-aware sort for friend lists and inventories.</li>
+</ul>
+
+<h2>4. Numbers, dates and money</h2>
+<ul>
+<li>Large numbers group by 만 (10,000). Dates run year, month, day. Prices read <code>12,000원</code> or <code>₩12,000</code>. <a href="korean-numbers-plurals.html">Details</a></li>
+</ul>
+
+<h2>5. Store and legal (check with a professional)</h2>
+<ul>
+<li><b>Age rating.</b> Games distributed in Korea need a rating; storefronts such as Google Play and the App Store handle this through their own rating systems. Confirm what applies to your platform.</li>
+<li><b>Probability disclosure.</b> Since March 2024, Korean law requires games with paid random items (gacha, loot boxes) to disclose item types and probabilities.</li>
+<li><b>Domestic agent.</b> Since October 2025, game distributors and providers with no address or office in Korea must appoint a domestic agent to handle obligations such as these disclosures (Game Industry Promotion Act, Article 31-2).</li>
+<li><b>Store copy.</b> Korean players search the store in Korean. Translate the short description, tags and screenshots' text, not only the game.</li>
+</ul>
+<p>This section is a pointer, not legal advice. Requirements change; confirm with the platform and a Korean legal advisor.</p>
+
+<h2>6. The final pass</h2>
+<ul>
+<li>Run an automated check on every build so regressions are caught when strings change.</li>
+<li>Have a native speaker play through with the actual UI, not a spreadsheet. Context errors (wrong tone for a scene, a term that means something else in a menu) only show up in context.</li>
+</ul>
+
+<div class="box">
+<p style="margin:0 0 .5em"><b>Automate section 1.</b> <a href="./">Hangul Lint</a> checks particles after placeholders and numbers, missing or renamed variables, mixed speech levels and common misspellings in your JSON or CSV locale files. It runs in the browser with nothing uploaded, or in CI as a <a href="https://github.com/marketplace/actions/hangul-lint">GitHub Action</a>.</p>
+<p style="margin:0">Shipping to Korea? The <a href="https://jihyunan.gumroad.com/l/korean-game-localization-kit">Korean Game Localization Kit</a> bundles 183 UI strings, a 168-term game glossary, and Korean templates for the Steam page, patch notes, maintenance notices and probability disclosure.</p>
+</div>
+
+<footer>Written with AI assistance. Legal notes are general information and not legal advice. For story text, legal and payment strings, have a native reviewer do the final pass. Source: <a href="https://github.com/yeogreenji/hangul-lint">github.com/yeogreenji/hangul-lint</a> (MIT).</footer>
+</main>
+</body>
+</html>
