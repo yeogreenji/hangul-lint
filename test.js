@@ -15,6 +15,8 @@ t('digit 2가 ok', () => assert(!codes([{ key: 'a', source: '2 left', target: '2
 t('으로 after vowel', () => assert(codes([{ key: 'a', source: 'go to tree', target: '나무으로 가세요' }]).includes('JOSA')));
 t('spelling 되요', () => assert(codes([{ key: 'a', source: 'OK', target: '이제 되요' }]).includes('SPELLING')));
 t('level mixed', () => assert(codes([{ key: 'a', source: 'x. y.', target: '저장합니다. 다시 해요.' }]).includes('LEVEL_MIXED')));
+t('formal statement + request is not mixed', () => assert(!codes([{ key: 'a', source: 'x. y.', target: '오류가 발생했습니다. 다시 시도해 주세요.' }]).includes('LEVEL_MIXED')));
+t('soft question + formal is not mixed', () => assert(!codes([{ key: 'a', source: 'x? y.', target: '설치가 안 되었나요? 회의를 시작했습니다.' }]).includes('LEVEL_MIXED')));
 t('level diff', () => {
   const rows = [{ key: 'a', source: 'a', target: '저장했어요' }, { key: 'b', source: 'b', target: '삭제했어요' }, { key: 'c', source: 'c', target: '완료되었습니다' }];
   assert(K.lint(rows).issues.find(i => i.key === 'c' && i.code === 'LEVEL_DIFF'));

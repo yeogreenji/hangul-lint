@@ -72,6 +72,8 @@
     const levels = new Set();
     for (const e of ends) {
       if (/(습니다|읍니다|ㅂ니다|십시오|입니다|합니다|됩니다|습니까|니까)$/.test(e) || /[가-힣]니다$/.test(e)) levels.add('formal');
+      // requests (-세요, -주세요) and soft questions (-나요) sit naturally beside 합니다체 in Korean UI, so they do not set a level
+      else if (/(세요|나요)$/.test(e)) continue;
       else if (/([가-힣]요|죠)$/.test(e)) levels.add('polite');
       // plain: clear verbal endings only. Noun-style status lines (완료됨, 일시정지, 없음) are a neutral UI style and are not counted.
       else if ((/[가-힣]다$/.test(e) && !/니다$/.test(e)) || /(하라|해라|하자|냐|니\?|어\?|았어|었어|했어|할게|할래|거야|잖아)$/.test(e)) levels.add('plain');
