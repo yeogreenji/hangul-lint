@@ -19,7 +19,9 @@
   const SAMPLE_TGT = `<resources>\n  <string name="hello">%1$s님, 안녕하세요!</string>\n  <string name="del">%1$s를 삭제할까요?</string>\n  <plurals name="files"><item quantity="other">파일 %d개</item></plurals>\n</resources>`;
   const SAMPLE_SRT = `1\n00:00:01,000 --> 00:00:03,000\n어디 가는 거야?\n\n2\n00:00:03,100 --> 00:00:03,600\n잠깐만.\n\n3\n00:00:04,000 --> 00:00:05,000\n이 문장은 일 초 동안 너무 많은 글자를 담고 있어요\n\n4\n00:00:06,000 --> 00:00:08,000\n-같이 가자\n그래...\n`;
   $('singleIn').value = SAMPLE_XLF; $('pairSrc').value = SAMPLE_SRC; $('pairTgt').value = SAMPLE_TGT; $('subsIn').value = SAMPLE_SRT;
-  $('buyBtn').href = CONFIG.buyUrl;
+  // Gumroad counts a click only when source, medium and campaign are all present.
+  const buyLink = medium => CONFIG.buyUrl + (CONFIG.buyUrl.includes('?') ? '&' : '?') + 'utm_source=github_io&utm_medium=' + medium + '&utm_campaign=hangul_lint';
+  $('buyBtn').href = buyLink('pricing'); $('pvBuy').href = buyLink('report_preview');
 
   // ---- plan ----
   function setPlan(status) {
@@ -29,6 +31,7 @@
       : `Free plan: up to ${HLPRO.FREE_LIMIT} strings or subtitles per check, results on screen.`;
     $('buyBtn').hidden = pro; $('licBtn').textContent = pro ? 'Sign out' : 'Activate'; $('licKey').hidden = pro;
     $('dlLock').textContent = pro ? '' : 'Downloads are a Pro feature.';
+    $('pvBtn').hidden = pro; if (pro) closePreview();
   }
   const REASONS = { invalid: 'This key was not found. Check it against your Gumroad receipt.', refunded: 'This purchase was refunded.', chargeback: 'This purchase was disputed.', cancelled: 'The membership was cancelled and the paid period has ended.', ended: 'The membership has ended.', failed: 'The last payment failed. Update your card in Gumroad.', network: 'Could not reach Gumroad. Check your connection and try again.', setup: 'Pro sign-up opens soon.' };
   $('licBtn').onclick = async () => {
@@ -78,6 +81,7 @@
     if (f === 'po') return { kind: 'strings', rows: HLPRO.fromPO(v), fmt: 'PO' };
     return { kind: 'strings', rows: KLQA.fromCSV(v), fmt: 'CSV' };
   }
+  const isExample = () => mode === 'subs' ? $('subsIn').value === SAMPLE_SRT : mode === 'pair' ? $('pairSrc').value === SAMPLE_SRC && $('pairTgt').value === SAMPLE_TGT : $('singleIn').value === SAMPLE_XLF;
   function run() {
     let p;
     try { p = parseInput(); } catch (e) { $('status').textContent = 'Could not read the input: ' + e.message; return; }
@@ -91,15 +95,16 @@
       b.issues = b.issues.filter(i => !['LENGTH', 'INCONSISTENT', 'LEVEL_DIFF', 'UNTRANSLATED'].includes(i.code)).map(i => Object.assign(i, { source: '' }));
       const issues = a.issues.concat(b.issues);
       last = { issues, summary: { rows: cues.length, error: issues.filter(i => i.severity === 'error').length, warning: issues.filter(i => i.severity === 'warning').length, info: issues.filter(i => i.severity === 'info').length } };
-      $('status').textContent = `Checked ${cues.length} subtitles.` + (capped ? ` Free plan checked the first ${HLPRO.FREE_LIMIT} of ${total}.` : '');
+      $('status').textContent = `Checked ${cues.length} subtitles.` + (capped ? ` Free plan checked the first ${HLPRO.FREE_LIMIT} of ${total}. ${total - HLPRO.FREE_LIMIT} not checked yet; Pro checks the whole file at once.` : '');
     } else {
       const rows = capped ? p.rows.slice(0, HLPRO.FREE_LIMIT) : p.rows;
       const glossary = $('gloss').value.split('\n').map(l => l.split('=')).filter(x => x.length === 2).map(x => ({ source: x[0].trim(), target: x[1].trim() }));
       last = KLQA.lint(rows, { maxRatio: +$('ratio').value, expectLevel: $('level').value, glossary });
       const lv = { formal: '합니다체', polite: '해요체', plain: '반말' }[last.summary.mainLevel] || 'not detected';
-      $('status').textContent = `${p.fmt}: checked ${rows.length} strings. Main speech level: ${lv}.` + (capped ? ` Free plan checked the first ${HLPRO.FREE_LIMIT} of ${total}.` : '');
+      $('status').textContent = `${p.fmt}: checked ${rows.length} strings. Main speech level: ${lv}.` + (capped ? ` Free plan checked the first ${HLPRO.FREE_LIMIT} of ${total}. ${total - HLPRO.FREE_LIMIT} not checked yet; Pro checks the whole file at once.` : '');
     }
-    filter = 'all'; render();
+    last.example = isExample(); last.file = last.example ? 'Example file' : lastName;
+    filter = 'all'; render(); if (!$('pvBox').hidden) openPreview();
   }
   function render() {
     const s = last.summary, order = { error: 0, warning: 1, info: 2 };
@@ -108,11 +113,21 @@
     const list = last.issues.filter(i => filter === 'all' || i.severity === filter).sort((a, b) => order[a.severity] - order[b.severity]);
     $('out').innerHTML = list.length ? list.map(i => `<tr><td><span class="sev ${i.severity}">${i.severity}</span></td><td class="key">${esc(i.key)}</td><td class="code">${i.code}</td><td class="txt">${esc(i.message)}</td><td class="txt">${i.fix ? `<span class="fix">${esc(i.fix)}</span>` : ''}</td><td class="txt">${esc(i.target)}</td></tr>`).join('') : `<tr><td colspan="6" class="empty">No findings here.</td></tr>`;
   }
+  // Free plan: show the same report Pro downloads, built from the current check and cut to the first findings.
+  const PREVIEW_ROWS = 5;
+  function openPreview() {
+    const n = last.issues.length, k = Math.min(n, PREVIEW_ROWS), from = last.example ? 'the example file' : 'your last check';
+    $('pvNote').textContent = (n > k ? `Preview from ${from}: the first ${k} of ${n} findings. ` : `Preview from ${from}. `) + 'Pro downloads the full report as a file you can send to a translator or client.';
+    $('pvFrame').srcdoc = HLPRO.toHTMLReport({ issues: last.issues.slice(0, k), summary: last.summary }, { file: last.file, date: new Date().toISOString().slice(0, 10) }) + '<style>table{min-width:860px}</style>';
+    $('pvBox').hidden = false; $('pvBtn').setAttribute('aria-expanded', 'true'); $('pvBtn').textContent = 'Hide preview';
+  }
+  function closePreview() { $('pvBox').hidden = true; $('pvBtn').setAttribute('aria-expanded', 'false'); $('pvBtn').textContent = 'Preview the report'; }
+  $('pvBtn').onclick = () => { if (!last) { $('dlLock').textContent = 'Run a check first.'; return; } $('pvBox').hidden ? openPreview() : closePreview(); };
   function download(name, text, type) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
   }
-  $('dlCsv').onclick = () => { if (!last) { $('dlLock').textContent = 'Run a check first.'; return; } if (!pro) { $('dlLock').textContent = 'Downloads are a Pro feature.'; return; } download('hangul-lint-report.csv', HLPRO.withBOM(KLQA.toCSV(last.issues)), 'text/csv;charset=utf-8'); };
-  $('dlHtml').onclick = () => { if (!last) { $('dlLock').textContent = 'Run a check first.'; return; } if (!pro) { $('dlLock').textContent = 'Downloads are a Pro feature.'; return; } download('hangul-lint-report.html', HLPRO.toHTMLReport(last, { file: lastName, date: new Date().toISOString().slice(0, 10) }), 'text/html;charset=utf-8'); };
+  $('dlCsv').onclick = () => { if (!last) { $('dlLock').textContent = 'Run a check first.'; return; } if (!pro) { $('dlLock').textContent = 'Downloads are a Pro feature. Preview below.'; openPreview(); return; } download('hangul-lint-report.csv', HLPRO.withBOM(KLQA.toCSV(last.issues)), 'text/csv;charset=utf-8'); };
+  $('dlHtml').onclick = () => { if (!last) { $('dlLock').textContent = 'Run a check first.'; return; } if (!pro) { $('dlLock').textContent = 'Downloads are a Pro feature. Preview below.'; openPreview(); return; } download('hangul-lint-report.html', HLPRO.toHTMLReport(last, { file: lastName, date: new Date().toISOString().slice(0, 10) }), 'text/html;charset=utf-8'); };
   $('run').onclick = run;
   window.__hlpro = { run, get last() { return last; }, get pro() { return pro; } };
   run();
