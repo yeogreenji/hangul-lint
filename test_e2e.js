@@ -33,12 +33,14 @@ const assert = require('assert');
   assert.equal(await p.evaluate(() => window.__hlpro.last.summary.rows), 200); assert((await p.textContent('#status')).includes('first 200 of 250')); ok('free cap 200');
   // download locked
   await p.click('#dlCsv'); assert((await p.textContent('#dlLock')).includes('Pro')); ok('download locked');
+  assert(await p.isVisible('#pvBox')); assert((await p.textContent('#pvNote')).includes('your last check')); assert((await p.getAttribute('#pvFrame', 'srcdoc')).includes('Hangul Lint report')); ok('locked download opens report preview');
   // bad key
   await p.fill('#licKey', 'BAD'); await p.click('#licBtn'); await p.waitForFunction(() => document.getElementById('licStatus').textContent.includes('not found'));
   assert.equal(await p.textContent('#planBadge'), 'Free'); ok('bad key rejected');
   // good key
   await p.fill('#licKey', 'GOOD'); await p.click('#licBtn'); await p.waitForFunction(() => document.getElementById('planBadge').textContent === 'Pro');
   assert.equal(await p.evaluate(() => window.__hlpro.last.summary.rows), 250); ok('pro unlock reruns uncapped');
+  assert(await p.isHidden('#pvBox')); assert(await p.isHidden('#pvBtn')); ok('preview hidden on pro');
   const [d1] = await Promise.all([p.waitForEvent('download'), p.click('#dlCsv')]); const csv = require('fs').readFileSync(await d1.path(), 'utf8'); assert.equal(csv.charCodeAt(0), 0xFEFF); ok('csv download with BOM');
   const [d2] = await Promise.all([p.waitForEvent('download'), p.click('#dlHtml')]); assert(require('fs').readFileSync(await d2.path(), 'utf8').includes('Hangul Lint report')); ok('html download');
   // persisted

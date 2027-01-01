@@ -76,6 +76,8 @@ footer{font-size:12px;color:var(--muted)}
 .files{font-size:12px;color:var(--muted);font-family:var(--mono)}
 .lock{font-size:12px;color:var(--warn)}
 .opts label{align-content:start}.grid2>*{min-width:0}a.btn{text-decoration:none;display:inline-block}.drop input{max-width:100%}
+#pvBox{display:grid;gap:12px;min-width:0}.pvnote{margin:0;font-size:14px;max-width:68ch}
+#pvFrame{width:100%;height:470px;border:1px solid var(--line);border-radius:8px;background:#fff;color-scheme:light}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head><body>
@@ -140,7 +142,12 @@ footer{font-size:12px;color:var(--muted)}
       <thead><tr><th>Severity</th><th>Key</th><th>Rule</th><th>Finding</th><th>Suggestion</th><th>Text</th></tr></thead>
       <tbody id="out"><tr><td colspan="6" class="empty">Press “Check”.</td></tr></tbody>
     </table></div>
-    <div class="row"><button class="btn ghost" id="dlCsv">Download CSV (Excel)</button><button class="btn ghost" id="dlHtml">Download HTML report</button><span class="lock" id="dlLock"></span></div>
+    <div class="row"><button class="btn ghost" id="dlCsv">Download CSV (Excel)</button><button class="btn ghost" id="dlHtml">Download HTML report</button><button class="btn ghost" id="pvBtn" aria-expanded="false" aria-controls="pvBox">Preview the report</button><span class="lock" id="dlLock" role="status"></span></div>
+    <div id="pvBox" hidden>
+      <p class="pvnote" id="pvNote"></p>
+      <iframe id="pvFrame" title="Report preview" sandbox=""></iframe>
+      <div class="row" id="pvCta"><a class="btn" id="pvBuy" href="#" target="_blank" rel="noopener">Get Pro</a><span class="hint">The CSV has the same seven columns and opens in Excel with Korean intact.</span></div>
+    </div>
   </section>
 
   <section class="panel" aria-label="Rules">
